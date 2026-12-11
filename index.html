@@ -809,10 +809,11 @@
         <h2 id="boss-name" class="text-xs sm:text-sm font-black text-white/95 tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">Gã Thật Thà Nóng Tính</h2>
         <div id="boss-fingers-hud" class="flex items-center gap-0.5 ml-1"></div>
       </div>
-      <div class="flex items-center gap-2 text-[10px] font-mono-code">
-        <span class="text-slate-400">Trận <strong id="hdr-stage" class="text-amber-300">1/3</strong> · Vòng <strong id="hdr-round" class="text-white">1</strong></span>
+      <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono-code">
+        <span class="text-slate-400">Màn <strong id="hdr-stage" class="text-amber-300">1/3</strong> <span id="hdr-stage-title" class="text-stone-300/90 hidden sm:inline">— Lời Dối Đầu Tiên</span> · Vòng <strong id="hdr-round" class="text-white">1</strong></span>
         <span class="text-slate-600">|</span>
         <span id="early-bonus-badge" class="text-amber-300/90 font-bold">Chốt sớm: +4 / +3 / +2đ</span>
+        <span id="evidence-hud-badge" class="hidden px-1.5 py-0.5 rounded bg-cyan-950/90 border border-cyan-500/60 text-cyan-200 font-extrabold">🔎 Bằng chứng: 0</span>
       </div>
     </div>
 
@@ -866,8 +867,9 @@
         <div class="grid grid-cols-2 gap-1.5">
           <button onclick="openJournal('rules'); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-200">📓 Nhật Ký [J]</button>
           <button onclick="toggleVHS()" id="btn-vhs" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-200">🎞 Bộ lọc: BẬT</button>
+          <button onclick="toggleBlindDossier()" id="btn-blind-dossier" class="col-span-2 btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-stone-300">🔓 Mù hồ sơ (Hardcore): TẮT</button>
           <button onclick="triggerTestChopRitual(); toggleSettingsMenu(false);" class="col-span-2 btn-crimson py-1.5 px-2 rounded text-[10px] font-extrabold">🔪 Test Chặt Tay</button>
-          <button onclick="openQAModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-cyan-300">🧪 QA 22</button>
+          <button onclick="openQAModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-cyan-300">🧪 QA 26</button>
           <button onclick="startNewRun()" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-red-300">↻ Chơi Lại</button>
         </div>
       </div>
@@ -913,6 +915,11 @@
           <button onclick="resetScratchpad()" class="text-[10px] text-slate-400 hover:text-amber-300 font-bold">Xóa</button>
           <button onclick="toggleRightDrawer(false)" class="text-[11px] text-slate-400 hover:text-white px-1">✕</button>
         </div>
+      </div>
+      <!-- Live Exact Deduction Counter -->
+      <div class="rounded-lg bg-black/55 border border-cyan-500/30 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono-code">
+        <div id="deduction-counter-text" class="text-cyan-200 font-bold">🔎 Giả thuyết hợp lệ: 30 / 30 cặp</div>
+        <button onclick="toggleDeductionHint()" id="btn-deduction-hint" class="text-[9px] text-slate-400 hover:text-amber-300 font-bold shrink-0">Ẩn</button>
       </div>
       <div class="text-[10px] text-slate-400">Bấm ô để đánh dấu: Trống → ✕ Loại → ✓ Nghi. (3 lá đã thấy được đánh dấu sẵn).</div>
 
@@ -983,8 +990,13 @@
        ========================================================================= */
     const CONFIG = {
       PLAYER_START_FINGERS: 5,
-      BOSS_FINGERS_BY_TIER: { 1: 2, 2: 2, 3: 3 },
+      BOSS_FINGERS_BY_TIER: { 1: 2, 2: 3, 3: 4 },
       RUN_BOSS_TIERS: [1, 2, 3],
+      STAGE_META: {
+        1: { title: 'Lời Dối Đầu Tiên', sub: 'Đèn vàng cũ kỹ · Học cách bắt tật nói dối' },
+        2: { title: 'Kẻ Đọc Thói Quen', sub: 'Tầng hầm lạnh · Đối thủ nhớ thói quen và dọa cược' },
+        3: { title: 'Bàn Phán Quyết',   sub: 'Ánh đèn đỏ thẫm · Dối đúng 1 câu bất kỳ, AI thích nghi gắt' }
+      },
       EXACT_READ_REWARD_BY_QCOUNT: { 1: 4, 2: 3, 3: 2 },
       EXACT_READ_PENALTY_WRONG: -2,
       PRESENCE_READ_REWARD: 1,
@@ -1116,81 +1128,93 @@
        2. 12 BOSSES — GRITTY, COLD, DETERMINISTIC VIETNAMESE
        ========================================================================= */
     const BOSS_POOL = [
-      // TẦNG 1 (2 ngón)
+      // TẦNG 1 (2 ngón — Màn 1: Lời Dối Đầu Tiên)
       {
         id: 'that_tha', tier: 1, name: 'Gã Thật Thà Nóng Tính', mask: 'saw',
         note: 'Hắn không biết giấu. Chỉ khi cầm lá số 1 trong tay mà bị hỏi chạm tới nó, hắn mới chối phăng.',
         rule: 'Tay địch là số 1 + hỏi trúng số 1 hoặc chất lá đó → Dối câu đầu. Còn lại nói thật.',
+        ai: { style: 'Nóng nảy, không biết bluff', raiseThr: 0.58, callThr: 0.44, bluffMaxWr: 0.35, bluffRate: 0.00 },
         openers: ['Hỏi nhanh lên.', 'Đừng nhìn ta kiểu đó. Hỏi đi.', 'Ngươi còn mấy ngón? Hỏi mau.']
       },
       {
         id: 'boi_toan', tier: 1, name: 'Ả Bói Toán', mask: 'blank',
         note: 'Ả ghét sự trống rỗng. Cứ hễ câu trả lời đúng là không có, ả sẽ bịa ra con số khác.',
         rule: 'Câu đầu tiên có đáp án thật là 0 lá → Dối. Còn lại nói thật.',
+        ai: { style: 'Thận trọng, đánh lạc hướng', raiseThr: 0.60, callThr: 0.46, bluffMaxWr: 0.38, bluffRate: 0.15 },
         openers: ['Lá bài trên trán ngươi lạnh lắm.', 'Đừng để bàn tay run thế. Hỏi đi.', 'Ta thấy máu trên thớt rồi.']
       },
       {
         id: 'dao_phu', tier: 1, name: 'Tên Đao Phủ', mask: 'saw',
         note: 'Lúc nắm bài lớn hay cầm con 3, câu đầu hắn mở miệng chắc chắn là giả để dụ mình theo.',
         rule: 'Bài địch mạnh (≥ 7đ) hoặc Tay địch là 3 → Dối câu 1. Còn lại nói thật.',
+        ai: { style: 'Hung hăng, ép tố mạnh', raiseThr: 0.54, callThr: 0.42, bluffMaxWr: 0.38, bluffRate: 0.20 },
         openers: ['Con dao mới mài đấy.', 'Đặt tay ngay ngắn vào thớt. Hỏi đi.', 'Vòng này sẽ nhanh thôi.']
       },
       {
         id: 'say_ruou', tier: 1, name: 'Gã Say Rượu', mask: 'blank',
         note: 'Đừng bắt gã say đếm số 2 hay so bài — câu đầu kiểu đó lúc nào hắn cũng nói nhảm.',
         rule: 'Câu đầu tiên hỏi So Sánh hoặc Số 2 → Dối. Còn lại nói thật.',
+        ai: { style: 'Bất thường, hay tố liều', raiseThr: 0.56, callThr: 0.40, bluffMaxWr: 0.44, bluffRate: 0.30 },
         openers: ['Hức... hỏi đi, ta nghe.', 'Đèn chói quá... nói mau lên.', 'Hỏi nhanh rồi còn uống.']
       },
 
-      // TẦNG 2 (2 ngón)
+      // TẦNG 2 (3 ngón — Màn 2: Kẻ Đọc Thói Quen)
       {
         id: 'goa_den', tier: 2, name: 'Bà Góa Đen', mask: 'saw',
         note: 'Mụ sợ lưỡi đao. Giấu chất Đao trong tay mà bị hỏi trúng chất Đao, mụ chối ngay.',
         rule: 'Tay địch là Đao + hỏi Chất Đao → Dối câu đó. Còn lại nói thật.',
+        ai: { style: 'Phòng thủ kỹ, hay bỏ bài xấu', raiseThr: 0.58, callThr: 0.50, bluffMaxWr: 0.40, bluffRate: 0.25 },
         openers: ['Khách mới à? Ngồi thẳng lên.', 'Tay ngươi còn nguyên vẹn quá.', 'Hỏi đi, đừng lãng phí thời gian.']
       },
       {
         id: 'phan_chieu', tier: 2, name: 'Kẻ Phản Chiếu', mask: 'blank',
         note: 'Đưa gương cho hắn soi là hắn bẻ ngược. Câu so sánh đầu tiên đừng bao giờ tin.',
         rule: 'Câu So Sánh đầu tiên → Dối. Còn lại nói thật.',
+        ai: { style: 'Phản công mỗi khi bị bạn tố', raiseThr: 0.55, callThr: 0.45, bluffMaxWr: 0.42, bluffRate: 0.35 },
         openers: ['Nhìn vào mặt ta, ngươi thấy ai?', 'Mọi thứ trên bàn đều có hai mặt.', 'Bắt đầu đi.']
       },
       {
         id: 'trao_tro', tier: 2, name: 'Tên Tráo Trở', mask: 'saw',
         note: 'Hai lá ẩn mà trùng số hay trùng chất, hắn lập tức đánh lạc hướng ngay từ câu đầu.',
         rule: 'Hai lá ẩn đồng số hoặc đồng chất → Dối câu 1. Còn lại nói thật.',
+        ai: { style: 'Lươn lẹo, hay dùng bài yếu bluff', raiseThr: 0.56, callThr: 0.48, bluffMaxWr: 0.45, bluffRate: 0.45 },
         openers: ['Đoán xem ta đang nghĩ gì.', 'Lật bài sớm thì mất vui.', 'Hỏi câu đầu đi.']
       },
       {
         id: 'sieu_phan_xa', tier: 2, name: 'Kẻ Siêu Phản Xạ', mask: 'blank',
         note: 'Hắn nhớ rất dai. Mở màn lặp lại đúng kiểu câu hỏi của vòng trước là dính bẫy ngay.',
         rule: 'Câu đầu tiên trùng nhóm (Số / Chất / So sánh) với câu 1 vòng trước → Dối. Còn lại nói thật.',
+        ai: { style: 'Ghi nhớ & trừng phạt thói quen', raiseThr: 0.55, callThr: 0.46, bluffMaxWr: 0.43, bluffRate: 0.38 },
         openers: ['Ta nhớ từng chữ ngươi nói.', 'Đừng lặp lại thói quen cũ.', 'Vòng mới rồi. Hỏi đi.']
       },
 
-      // TẦNG 3 (3 ngón)
+      // TẦNG 3 (4 ngón — Màn 3: Bàn Phán Quyết — Bảo đảm dối đúng 1 câu trong 3 câu)
       {
         id: 'bat_loi', tier: 3, name: 'Kẻ Bắt Lời', mask: 'judge',
-        note: 'Hắn dối bất cứ lúc nào, trừ lúc bị ép đặt hai lá lên cân so với nhau.',
-        rule: 'Dối đúng 1 câu bất kỳ. Câu So Sánh luôn thật.',
+        note: 'Hắn dối bất cứ lúc nào, trừ lúc bị ép cân con số giữa hai lá ẩn với nhau.',
+        rule: 'Dối đúng 1 câu bất kỳ trong 3 câu. Câu So SỐ luôn thật.',
+        ai: { style: 'Kiểm soát nhịp, bắt thóp người chơi', raiseThr: 0.54, callThr: 0.46, bluffMaxWr: 0.44, bluffRate: 0.45 },
         openers: ['Ngươi đi tới tận đây rồi sao.', 'Cẩn thận từng câu hỏi.', 'Bàn cuối rồi. Hỏi đi.']
       },
       {
         id: 'phu_nhan', tier: 3, name: 'Phu Nhân Mặt Nạ', mask: 'blank',
         note: 'Bà ta chỉ giữ mặt nạ được hai nhịp. Đến câu thứ ba, bà ta không nói dối nữa.',
         rule: 'Dối đúng 1 câu trong 2 câu đầu. Câu 3 luôn thật.',
+        ai: { style: 'Kiên nhẫn, lạnh lùng chọn kèo', raiseThr: 0.56, callThr: 0.49, bluffMaxWr: 0.45, bluffRate: 0.45 },
         openers: ['Ngồi xuống. Ta thích khách biết suy nghĩ.', 'Đừng vội tin điều ngươi nghe.', 'Hỏi đi.']
       },
       {
         id: 'ga_mu', tier: 3, name: 'Gã Mù', mask: 'saw',
         note: 'Hắn nói dối nhưng không dám bịa quá xa — đếm sai cũng chỉ chệch đúng một lá.',
-        rule: 'Dối đúng 1 câu bất kỳ. Nếu dối câu đếm Số/Chất, chỉ lệch đúng 1 lá so với thật.',
+        rule: 'Dối đúng 1 câu bất kỳ trong 3 câu. Nếu dối câu đếm Số/Chất, chỉ lệch đúng 1 lá so với thật.',
+        ai: { style: 'Bình tĩnh, bám cược cực lì', raiseThr: 0.54, callThr: 0.44, bluffMaxWr: 0.44, bluffRate: 0.40 },
         openers: ['Ta nghe thấy nhịp tim ngươi.', 'Bóng tối không giấu được nỗi sợ.', 'Nói đi.']
       },
       {
         id: 'chu_ban', tier: 3, name: 'Chủ Bàn', mask: 'judge',
         note: 'Hắn tôn trọng lá bài nằm giữa bàn. Hỏi đúng chất của lá Nhân Chứng, hắn không bao giờ dối.',
-        rule: 'Dối đúng 1 câu bất kỳ. Câu hỏi về chất của lá Nhân Chứng luôn thật.',
+        rule: 'Dối đúng 1 câu bất kỳ trong 3 câu. Câu hỏi về chất của lá Nhân Chứng luôn thật.',
+        ai: { style: 'Tính toán tàn nhẫn, áp đảo bluff', raiseThr: 0.53, callThr: 0.45, bluffMaxWr: 0.45, bluffRate: 0.50 },
         openers: ['Bàn này là của ta.', 'Nhìn kỹ lá Nhân Chứng giữa bàn đi.', 'Đặt câu hỏi đầu tiên.']
       }
     ];
@@ -1229,7 +1253,8 @@
 
     function isTier3QuestionEligibleForLie(bossId, qId, turnIdx, witnessCard) {
       const q = Q_BY_ID[qId];
-      if (bossId === 'bat_loi') return q.cat !== 'cmp';
+      // Each Tier 3 Boss has at most 1 immune question or 1 immune turn -> ALWAYS >= 2 eligible turns in 3 questions
+      if (bossId === 'bat_loi') return qId !== 'compare_rank';
       if (bossId === 'phu_nhan') return turnIdx < 2;
       if (bossId === 'ga_mu') return true;
       if (bossId === 'chu_ban') {
@@ -1237,6 +1262,23 @@
         return true;
       }
       return true;
+    }
+
+    // Guarantees EVERY Tier 3 Boss lies EXACTLY ONCE in 3 questions without ever breaking its oath
+    function tier3MustLieNow(bossId, turnIdx, witnessCard, askedIdsSoFar) {
+      if (bossId === 'phu_nhan') return turnIdx >= 1;
+      if (bossId === 'ga_mu') return turnIdx >= 2;
+      const remTurnsAfter = 2 - turnIdx;
+      if (bossId === 'bat_loi') {
+        const immuneUnused = askedIdsSoFar.includes('compare_rank') ? 0 : 1;
+        return remTurnsAfter <= immuneUnused;
+      }
+      if (bossId === 'chu_ban' && witnessCard) {
+        const immId = `suit_${witnessCard.suit}`;
+        const immuneUnused = askedIdsSoFar.includes(immId) ? 0 : 1;
+        return remTurnsAfter <= immuneUnused;
+      }
+      return turnIdx >= 2;
     }
 
     function bossAllowedWrongAnswers(bossId, qId, truthVal) {
@@ -1251,9 +1293,18 @@
     }
 
     /* =========================================================================
-       3. EXACT LOGIC SOLVER (PURE SET FILTERING, ZERO BAYES)
+       3. EXACT LOGIC SOLVER (PURE SET FILTERING + EVIDENCE VERIFICATION)
        ========================================================================= */
     function isHypothesisLogicallyValid(bossId, witnessCard, bossForeheadCard, roundNum, prevFirstCat, history, pFore, bHand) {
+      // Any question verified by an Evidence token must match its known truth/lie state strictly
+      for (const e of history) {
+        if (e.verified) {
+          const truth = evalQuestion(e.qId, pFore, bHand);
+          const isMismatch = (e.ans !== truth);
+          if (isMismatch !== Boolean(e.wasLie)) return false;
+        }
+      }
+
       if (!isTier3Boss(bossId)) {
         let simLied = false;
         for (const e of history) {
@@ -1270,13 +1321,14 @@
         return true;
       }
 
-      // Tier 3: max 1 lie (exactly 1 once 3 questions asked), must obey Boss oath
+      // Tier 3: strictly 0..1 lie before 3 questions, and EXACTLY 1 lie once all 3 questions are asked
       const mismatches = [];
       for (const e of history) {
         const truth = evalQuestion(e.qId, pFore, bHand);
         if (e.ans !== truth) mismatches.push({ e, truth });
       }
       if (mismatches.length > 1) return false;
+      if (history.length >= 3 && mismatches.length !== 1) return false;
       if (mismatches.length === 1) {
         const { e, truth } = mismatches[0];
         if (!isTier3QuestionEligibleForLie(bossId, e.qId, e.turnIdx, witnessCard)) return false;
@@ -1317,18 +1369,53 @@
       return total > 0 ? wins / total : 0.5;
     }
 
-    function decideBossStake(boss, witness, bHand, pFore, questionsAsked) {
+    // Per-Boss Personality + Adaptive Counter-Betting (calibrated to real 0.283–0.717 equity curve)
+    function decideBossStake(boss, witness, bHand, pFore, questionsAsked, stats = null, rngVal = null) {
       const winRatio = computeBossExactWinRatio(witness, bHand, pFore);
-      const raiseReq = questionsAsked < 3 ? 0.68 : 0.62;
+      const prof = boss.ai || { raiseThr: 0.56, callThr: 0.46, bluffMaxWr: 0.42, bluffRate: 0.25 };
+
+      let raiseThr = prof.raiseThr + (questionsAsked < 3 ? 0.03 : 0);
+      let callThr = prof.callThr;
+      let bluffRate = prof.bluffRate;
+      let bluffMaxWr = prof.bluffMaxWr;
+      let adaptReason = '';
+
+      if (stats && boss.tier >= 2) {
+        // 1. Punish players who fold frequently against Boss raises
+        if (stats.facedRaises >= 1 && (stats.folds / stats.facedRaises) >= 0.4) {
+          bluffRate = Math.min(0.82, bluffRate + (boss.tier === 3 ? 0.25 : 0.18));
+          bluffMaxWr = Math.min(0.48, bluffMaxWr + 0.03);
+          adaptReason = 'fold_exploit';
+        }
+        // 2. Punish players repeating the same opening category
+        if (stats.openingStreak >= 2) {
+          raiseThr -= 0.025;
+          bluffRate = Math.min(0.85, bluffRate + 0.12);
+          if (!adaptReason) adaptReason = 'pattern_exploit';
+        }
+        // 3. Kẻ Phản Chiếu mirrors player aggression on the next round
+        if (boss.id === 'phan_chieu' && stats.lastRoundPlayerRaised) {
+          raiseThr -= 0.04;
+          adaptReason = 'mirror_counter';
+        }
+        // 4. Catch overly aggressive players who spam Tố 2 ngón
+        if (stats.roundsPlayed >= 2 && (stats.playerRaises / stats.roundsPlayed) >= 0.5) {
+          callThr = Math.max(0.38, callThr - 0.04);
+        }
+      }
+
+      const roll = rngVal !== null ? rngVal : Math.random();
       let action = 'CHECK';
       let isBluff = false;
-      if (winRatio >= raiseReq) {
+
+      if (winRatio >= raiseThr) {
         action = 'RAISE';
-      } else if (winRatio <= 0.25 && boss.tier >= 2) {
-        const seed = (bHand.rank + pFore.rank + witness.rank + G.roundNum) % 5;
-        if (seed === 0) { action = 'RAISE'; isBluff = true; }
+      } else if (winRatio <= bluffMaxWr && bluffRate > 0 && roll < bluffRate) {
+        action = 'RAISE';
+        isBluff = true;
       }
-      return { action, winRatio, isBluff };
+
+      return { action, winRatio, isBluff, callThr, raiseThr, adaptReason };
     }
 
     /* =========================================================================
@@ -1951,6 +2038,15 @@
       redFlashTimer: 0,
       shakePower: 0,
       dutchAngleTarget: 0,
+      stageAtmos: {
+        tier: 1,
+        fanSpeed: 1.1,
+        redBase: 3.6,
+        deskBase: 3.25,
+        flickerMin: 4.8,
+        flickerSpan: 4.5,
+        fogBase: 0.084
+      },
       viewMode: 'boss',
       renderMode: 'noir16', // 'noir16' (16mm Film Noir) | 'tape' (720p Basement Tape) | 'hd' (Pure HD)
       camTarget: { yaw: 0, pitch: 0.16, dist: 4.05, lookX: 0, lookY: 1.24, lookZ: -1.15 },
@@ -2860,6 +2956,39 @@
         swapTex(this.bossHandMesh, revealBossHand ? bossHand : null, 'TAY ĐỊCH');
       },
 
+      applyStageAtmosphere(tier) {
+        const t = tier === 3 ? 3 : (tier === 2 ? 2 : 1);
+        const presets = {
+          1: { tier: 1, fanSpeed: 1.05, redBase: 3.4, deskBase: 3.25, deskColor: 0xffcf87, bulbColor: 0xffe4a3, ambientColor: 0x3b1f1a, flickerMin: 5.2, flickerSpan: 4.5, fogBase: 0.082 },
+          2: { tier: 2, fanSpeed: 1.95, redBase: 4.8, deskBase: 3.15, deskColor: 0xd4e6f1, bulbColor: 0xe6f4ff, ambientColor: 0x1b2b30, flickerMin: 2.8, flickerSpan: 3.2, fogBase: 0.092 },
+          3: { tier: 3, fanSpeed: 2.85, redBase: 6.6, deskBase: 3.35, deskColor: 0xffb366, bulbColor: 0xffcf88, ambientColor: 0x451218, flickerMin: 2.1, flickerSpan: 2.6, fogBase: 0.098 }
+        };
+        const p = presets[t];
+        this.stageAtmos = p;
+        if (!this.ready) return;
+        if (this.deskSpot) this.deskSpot.color.setHex(p.deskColor);
+        if (this.deskBounceLight) this.deskBounceLight.color.setHex(p.deskColor);
+        if (this.ambientLight) this.ambientLight.color.setHex(p.ambientColor);
+        if (this.deskBulbMat) this.deskBulbMat.color.setHex(p.bulbColor);
+        const lost = this.intactFingers.filter(v => !v).length;
+        if (this.scene && this.scene.fog) this.scene.fog.density = p.fogBase + lost * 0.011;
+      },
+
+      restoreOneFinger() {
+        const lostIdx = this.intactFingers.findIndex(v => !v);
+        if (lostIdx === -1) return false;
+        this.intactFingers[lostIdx] = true;
+        const f = this.fingerObjs[lostIdx];
+        if (f) {
+          f.intactGroup.visible = true;
+          if (f.stump) f.stump.visible = false;
+        }
+        const lost = this.intactFingers.filter(v => !v).length;
+        this.dutchAngleTarget = lost * 0.015;
+        if (this.scene && this.scene.fog) this.scene.fog.density = this.stageAtmos.fogBase + lost * 0.011;
+        return true;
+      },
+
       resetAllFingersAndBlood() {
         this.intactFingers = [true, true, true, true, true];
         this.fingerObjs.forEach(f => { f.intactGroup.visible = true; f.stump.visible = false; });
@@ -2868,7 +2997,7 @@
         for (const s of this.severedFingers) this.scene.remove(s.mesh);
         this.severedFingers = [];
         this.dutchAngleTarget = 0;
-        if (this.scene && this.scene.fog) this.scene.fog.density = 0.088;
+        if (this.scene && this.scene.fog) this.scene.fog.density = this.stageAtmos.fogBase;
       },
 
       startChopRitual(count, onComplete) {
@@ -3250,12 +3379,13 @@
       update(dt, t) {
         if (!this.ready) return;
 
+        const atm = this.stageAtmos;
         this.deskAutoClock -= dt;
         if (this.deskAutoClock <= 0) {
-          this.deskAutoClock = 4.0 + Math.random() * 4.8;
+          this.deskAutoClock = atm.flickerMin + Math.random() * atm.flickerSpan;
           if (this.deskFlickerTimer <= 0) {
-            this.deskFlickerTimer = 0.38 + Math.random() * 0.45;
-            if (Math.random() < 0.45) HorrorAudio.playFlicker();
+            this.deskFlickerTimer = 0.35 + Math.random() * 0.42;
+            if (Math.random() < (atm.tier >= 2 ? 0.55 : 0.35)) HorrorAudio.playFlicker();
           }
         }
         let deskMult = 1.0;
@@ -3265,22 +3395,23 @@
         } else if (this.deskFlickerTimer > 0) {
           this.deskFlickerTimer -= dt;
           const p = Math.sin(t * 54) + Math.cos(t * 87);
-          deskMult = p < 0.15 ? 0.04 : (p > 1.2 ? 1.15 : 0.5);
+          deskMult = p < 0.15 ? 0.06 : (p > 1.2 ? 1.15 : 0.55);
         }
-        this.deskSpot.intensity = 3.2 * deskMult;
+        this.deskSpot.intensity = atm.deskBase * deskMult;
         this.deskConeMat.opacity = 0.09 * deskMult;
-        this.deskBulbMat.color.setHex(deskMult < 0.15 ? 0x2a1c12 : 0xffe4a3);
+        this.deskBulbMat.color.setHex(deskMult < 0.15 ? 0x2a1c12 : (atm.bulbColor || 0xffe4a3));
         this.deskBounceLight.intensity = 1.15 * deskMult;
         if (this.bossFaceLight) this.bossFaceLight.intensity = 2.35 * deskMult;
 
-        if (this.fanBlades) this.fanBlades.rotation.z -= dt * 1.4;
+        if (this.fanBlades) this.fanBlades.rotation.z -= dt * atm.fanSpeed;
         if (this.bunkerRedSpot) {
           let redBoost = 0;
           if (this.redFlashTimer > 0) {
             this.redFlashTimer -= dt;
             redBoost = Math.sin(t * 28) * 2.4 + 2.4;
           }
-          this.bunkerRedSpot.intensity = 4.5 + Math.sin(t * 2.2) * 1.1 + redBoost;
+          const pulseFreq = atm.tier === 3 ? 3.1 : 2.1;
+          this.bunkerRedSpot.intensity = atm.redBase + Math.sin(t * pulseFreq) * 1.15 + redBoost;
         }
 
         if (this.bossUpperBody && this.bossHead) {
@@ -3454,6 +3585,47 @@
 
     let G = {};
     let journalState = { tab: 'boss', bossTierFilter: 1, selectedBossId: null, logMatchFilter: 'all' };
+    let showDeductionCounter = true;
+    let blindDossierMode = false;
+    let bossDefeatCounts = {};
+
+    function loadMetaPrefs() {
+      try {
+        const rawDef = localStorage.getItem('ctl_boss_defeats_v2');
+        if (rawDef) bossDefeatCounts = JSON.parse(rawDef) || {};
+        blindDossierMode = localStorage.getItem('ctl_blind_dossier') === '1';
+        const ded = localStorage.getItem('ctl_deduction_hint');
+        if (ded === '0') showDeductionCounter = false;
+      } catch (e) {}
+      syncMetaButtons();
+    }
+
+    function recordBossDefeat(bossId) {
+      bossDefeatCounts[bossId] = (bossDefeatCounts[bossId] || 0) + 1;
+      try { localStorage.setItem('ctl_boss_defeats_v2', JSON.stringify(bossDefeatCounts)); } catch (e) {}
+    }
+
+    function toggleBlindDossier() {
+      blindDossierMode = !blindDossierMode;
+      try { localStorage.setItem('ctl_blind_dossier', blindDossierMode ? '1' : '0'); } catch (e) {}
+      syncMetaButtons();
+      renderJournal();
+    }
+
+    function toggleDeductionHint() {
+      showDeductionCounter = !showDeductionCounter;
+      try { localStorage.setItem('ctl_deduction_hint', showDeductionCounter ? '1' : '0'); } catch (e) {}
+      renderScratchpad();
+    }
+
+    function syncMetaButtons() {
+      const btn = document.getElementById('btn-blind-dossier');
+      if (btn) {
+        btn.textContent = blindDossierMode ? '🔒 Mù hồ sơ (Hardcore): BẬT' : '🔓 Mù hồ sơ (Hardcore): TẮT';
+        btn.classList.toggle('text-red-300', blindDossierMode);
+        btn.classList.toggle('text-stone-300', !blindDossierMode);
+      }
+    }
 
     function currentBoss() { return G.runBosses[G.stageIdx]; }
     function getExactReadReward(qCount) { return CONFIG.EXACT_READ_REWARD_BY_QCOUNT[qCount] || 2; }
@@ -3476,6 +3648,28 @@
         bossMaxFingers: CONFIG.BOSS_FINGERS_BY_TIER[1],
         roundNum: 0,
         prevFirstCat: null,
+
+        evidenceTokens: 0,
+        evidenceUsedThisRound: false,
+
+        // Adaptive player telemetry & end-of-run statistics
+        stats: {
+          roundsPlayed: 0,
+          totalQuestions: 0,
+          exactReadsHit: 0,
+          exactReadsTried: 0,
+          presenceReadsHit: 0,
+          playerRaises: 0,
+          facedRaises: 0,
+          folds: 0,
+          bluffsCaught: 0,
+          bossBluffsFaced: 0,
+          fingersLost: 0,
+          evidenceUsed: 0,
+          openingStreak: 0,
+          lastOpeningCat: null,
+          lastRoundPlayerRaised: false
+        },
 
         witness: null, playerHand: null, playerForehead: null, bossHand: null, bossForehead: null,
         deadCards: [], hiddenPool: [],
@@ -3510,8 +3704,12 @@
       G.bossFingers = G.bossMaxFingers;
       G.roundNum = 0;
       G.prevFirstCat = null;
+      G.stats.openingStreak = 0;
+      G.stats.lastOpeningCat = null;
+      G.stats.lastRoundPlayerRaised = false;
       journalState.bossTierFilter = boss.tier;
       journalState.selectedBossId = boss.id;
+      Scene3D.applyStageAtmosphere(boss.tier);
       Scene3D.setKillerMask(boss.mask);
       Scene3D.syncBossFingers3D(G.bossFingers, false);
       toggleSettingsMenu(false);
@@ -3539,6 +3737,7 @@
       G.currentRoundFirstCat = null;
       G.bossLied = false;
       G.ledger = [];
+      G.evidenceUsedThisRound = false;
 
       const boss = currentBoss();
       if (boss.id === 'phu_nhan') G.tier3TargetLieTurn = Math.floor(Math.random() * 2);
@@ -3551,7 +3750,16 @@
       G.pendingPlayerVerdict = null;
       G.pendingBossVerdict = null;
 
-      const opener = boss.openers[(G.roundNum - 1) % boss.openers.length];
+      let opener = boss.openers[(G.roundNum - 1) % boss.openers.length];
+      if (boss.tier >= 2 && G.roundNum > 1) {
+        if (G.stats.folds >= 1 && G.stats.facedRaises >= 1 && (G.stats.folds / G.stats.facedRaises) >= 0.45) {
+          opener = 'Ngươi hay co tay bỏ bài lắm. Vòng này thử gan xem.';
+        } else if (G.stats.openingStreak >= 2) {
+          opener = 'Ngươi cứ lặp lại đúng thói quen mở màn cũ. Ta bắt bài rồi.';
+        } else if (boss.id === 'phan_chieu' && G.stats.lastRoundPlayerRaised) {
+          opener = 'Vòng trước ngươi dám Tố. Vòng này tới lượt ta trả lại.';
+        }
+      }
       G.currentLogEntry = {
         matchIdx: G.stageIdx + 1,
         bossId: boss.id,
@@ -3593,8 +3801,8 @@
         }
       } else {
         if (!G.bossLied && isTier3QuestionEligibleForLie(boss.id, qId, turnIdx, G.witness)) {
-          const isLastEligibleTurn = (boss.id === 'phu_nhan' && turnIdx === 1) || (turnIdx === 2);
-          if (turnIdx >= G.tier3TargetLieTurn || isLastEligibleTurn) {
+          const mustLie = tier3MustLieNow(boss.id, turnIdx, G.witness, G.playerAskedIds);
+          if (turnIdx >= G.tier3TargetLieTurn || mustLie) {
             shouldLie = true;
           }
         }
@@ -3607,6 +3815,21 @@
         ans = allowed[Math.floor(Math.random() * allowed.length)];
       }
       return { ans, lied: shouldLie };
+    }
+
+    function useEvidenceOnLedger(ledgerIdx) {
+      if (G.evidenceTokens <= 0 || !G.ledger[ledgerIdx] || G.ledger[ledgerIdx].verified) return;
+      if (G.phase !== 'PLAYER_ASK' && G.phase !== 'VERDICT_PICK') return;
+      const entry = G.ledger[ledgerIdx];
+      entry.verified = true;
+      G.evidenceTokens -= 1;
+      G.evidenceUsedThisRound = true;
+      G.stats.evidenceUsed += 1;
+      HorrorAudio.playPageTurn();
+      Scene3D.triggerStare(1.2);
+      const verdictTag = entry.wasLie ? 'DỐI TRÁ!' : 'NÓI THẬT';
+      showCenterAlert(`🔎 Bằng chứng xác thực C${entry.turnIdx + 1} (${Q_BY_ID[entry.qId].short}): ${verdictTag}`);
+      renderAll();
     }
 
     function playerAskQuestion(qId) {
@@ -3691,7 +3914,7 @@
         action: G.stakeChoice,
         questionsAsked: G.questionsAsked
       };
-      const bossVerdict = decideBossStake(currentBoss(), G.witness, G.bossHand, G.playerForehead, G.questionsAsked);
+      const bossVerdict = decideBossStake(currentBoss(), G.witness, G.bossHand, G.playerForehead, G.questionsAsked, G.stats);
 
       G.pendingPlayerVerdict = playerVerdict;
       G.pendingBossVerdict = bossVerdict;
@@ -3772,7 +3995,8 @@
           pLost = 2; headline = 'Cùng Tố — trả giá 2 ngón';
         }
       } else if (pV.action === 'RAISE' && bV.action === 'CHECK') {
-        const bossCalls = (bV.winRatio >= 0.42 || bossFingers <= 1);
+        const callReq = typeof bV.callThr === 'number' ? bV.callThr : 0.46;
+        const bossCalls = (bV.winRatio >= callReq || bossFingers <= 1);
         if (!bossCalls) {
           folded = true;
           bossActionText = 'Bỏ bài (-1 ngón)';
@@ -3828,6 +4052,31 @@
       const res = resolveStakeAndOutcome(pV, bV, playerCallChoice, cmp, boss.name, G.bossFingers);
       const { pLost, bLost, stakeOutcome, headline, bossActionText, folded } = res;
 
+      // Update adaptive player stats & run telemetry
+      G.stats.roundsPlayed += 1;
+      G.stats.totalQuestions += G.questionsAsked;
+      if (G.currentRoundFirstCat) {
+        if (G.currentRoundFirstCat === G.stats.lastOpeningCat) G.stats.openingStreak += 1;
+        else { G.stats.openingStreak = 1; G.stats.lastOpeningCat = G.currentRoundFirstCat; }
+      }
+      G.stats.lastRoundPlayerRaised = (pV.action === 'RAISE');
+      if (pV.action === 'RAISE') G.stats.playerRaises += 1;
+      if (pV.action === 'CHECK' && bV.action === 'RAISE') {
+        G.stats.facedRaises += 1;
+        if (!playerCallChoice) G.stats.folds += 1;
+        if (bV.isBluff) {
+          G.stats.bossBluffsFaced += 1;
+          if (playerCallChoice && bLost > 0) G.stats.bluffsCaught += 1;
+        }
+      }
+      if (pV.readMode === 'EXACT_TRAN' || pV.readMode === 'EXACT_TAY') {
+        G.stats.exactReadsTried += 1;
+        if (pReadRes.mod > 0) G.stats.exactReadsHit += 1;
+      } else if (pV.readMode === 'PRESENCE' && pReadRes.mod > 0) {
+        G.stats.presenceReadsHit += 1;
+      }
+      G.stats.fingersLost += pLost;
+
       if (G.currentLogEntry) {
         G.currentLogEntry.finished = true;
         G.currentLogEntry.hiddenReveal = `Trán Bạn: ${G.playerForehead.label} · Tay Địch: ${G.bossHand.label}`;
@@ -3837,6 +4086,9 @@
       const showDecodeModal = () => {
         G.playerFingers = Math.max(0, G.playerFingers - pLost);
         G.bossFingers = Math.max(0, G.bossFingers - bLost);
+        if (G.bossFingers <= 0 && G.playerFingers > 0) {
+          recordBossDefeat(boss.id);
+        }
         renderAll();
 
         const bossQRows = G.ledger.map(e => {
@@ -3858,14 +4110,32 @@
           </div>`;
         };
 
+        const avgQ = G.stats.roundsPlayed > 0 ? (G.stats.totalQuestions / G.stats.roundsPlayed).toFixed(1) : '0.0';
+        const runSummaryHtml = `
+          <div class="rounded-xl bg-black/60 border border-amber-500/35 p-3 text-[11px] font-mono-code space-y-1.5">
+            <div class="text-[10px] uppercase tracking-widest text-amber-300 font-extrabold">Thống kê lượt chơi</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-slate-300">
+              <div>Số vòng: <strong class="text-white">${G.stats.roundsPlayed}</strong></div>
+              <div>TB câu hỏi/vòng: <strong class="text-white">${avgQ}</strong></div>
+              <div>Đích danh đúng: <strong class="text-emerald-300">${G.stats.exactReadsHit}/${G.stats.exactReadsTried}</strong></div>
+              <div>Có mặt đúng: <strong class="text-cyan-300">${G.stats.presenceReadsHit}</strong></div>
+              <div>Bắt Bluff địch: <strong class="text-amber-300">${G.stats.bluffsCaught}</strong></div>
+              <div>Ngón đã mất: <strong class="text-red-300">${G.stats.fingersLost}</strong></div>
+            </div>
+          </div>
+        `;
+
         let nextBtnHtml = '';
+        let endSummaryBlock = '';
         if (G.playerFingers <= 0) {
+          endSummaryBlock = runSummaryHtml;
           nextBtnHtml = `<button onclick="startNewRun()" class="btn-crimson py-2.5 px-6 rounded-xl font-extrabold text-sm">☠ Mất hết 5 ngón — Chơi lại</button>`;
         } else if (G.bossFingers <= 0) {
           if (G.stageIdx >= G.runBosses.length - 1) {
+            endSummaryBlock = runSummaryHtml;
             nextBtnHtml = `<button onclick="startNewRun()" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">👑 Thoát khỏi CUT THE LIE — Còn ${G.playerFingers}/5 ngón · Chơi lại</button>`;
           } else {
-            nextBtnHtml = `<button onclick="closeModal(); startStage(${G.stageIdx + 1});" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">🔪 Hạ ${boss.name} — Sang Trận ${G.stageIdx + 2}/3 →</button>`;
+            nextBtnHtml = `<button onclick="openInterStageRewardModal(${G.stageIdx + 1})" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">🔪 Hạ ${boss.name} — Nhận phần thưởng →</button>`;
           }
         } else {
           nextBtnHtml = `<button onclick="closeModal(); startRound();" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">Sang Vòng ${G.roundNum + 1} →</button>`;
@@ -3916,7 +4186,7 @@
                   <span class="text-amber-300 font-bold">${G.bossFingers}/${G.bossMaxFingers} ngón ${bLost ? `(-${bLost})` : ''}</span>
                 </div>
                 <div class="text-slate-200">Bài gốc: <strong>${bEv.score}đ</strong> (${bEv.type})</div>
-                <div class="text-slate-400">Hành động: <strong class="text-slate-200">${bossActionText}</strong></div>
+                <div class="text-slate-400">Hành động: <strong class="text-slate-200">${bossActionText}</strong>${bV.isBluff ? ' <span class="text-red-400 font-bold">(BLUFF)</span>' : ''}</div>
                 <div class="text-sm font-black text-red-300 border-t border-slate-800 pt-1">TỔNG: ${bFinal}đ</div>
               </div>
             </div>
@@ -3925,6 +4195,7 @@
               <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Lời khai vòng này (đã lưu vào Nhật Ký)</div>
               ${bossQRows}
             </div>
+            ${endSummaryBlock}
             <div class="pt-2 flex justify-center">${nextBtnHtml}</div>
           </div>
         `);
@@ -3944,6 +4215,57 @@
         showBossSpeech('"Hòa. Giữ tay ngươi lại... tạm thời."');
         setTimeout(showDecodeModal, 420);
       }
+    }
+
+
+    function openInterStageRewardModal(nextStageIdx) {
+      const nextTier = CONFIG.RUN_BOSS_TIERS[nextStageIdx];
+      const nextMeta = CONFIG.STAGE_META[nextTier];
+      const nextBossFingers = CONFIG.BOSS_FINGERS_BY_TIER[nextTier];
+      const canHeal = G.playerFingers < CONFIG.PLAYER_START_FINGERS;
+
+      showModal(`
+        <div class="space-y-4">
+          <div class="text-center border-b border-slate-800 pb-3">
+            <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Giữa các bàn — Chọn 1 phần thưởng</div>
+            <h3 class="text-xl font-black text-white mt-1">Chuẩn bị sang Màn ${nextStageIdx + 1}/3: ${nextMeta.title}</h3>
+            <p class="text-xs text-slate-400 mt-1">${nextMeta.sub} · Đối thủ tiếp theo có <strong class="text-red-300">${nextBossFingers} ngón tay</strong>.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="claimInterStageReward('heal', ${nextStageIdx})" class="text-left rounded-xl p-4 border transition ${canHeal ? 'bg-red-950/35 border-red-500/60 hover:border-amber-400 hover:bg-red-950/55 cursor-pointer' : 'bg-black/40 border-slate-800 opacity-55 cursor-not-allowed'}" ${canHeal ? '' : 'disabled'}>
+              <div class="text-lg font-black text-red-200">🩹 Khâu Vết Thương</div>
+              <div class="text-xs text-amber-300 font-bold mt-1">Hồi phục +1 ngón tay (hiện có ${G.playerFingers}/5)</div>
+              <p class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                ${canHeal ? 'Khâu tạm một ngón bị đứt để tăng cơ hội sống sót trước bàn cược dài hơn.' : 'Tay ngươi vẫn còn nguyên đủ 5/5 ngón — hãy chọn Bằng Chứng.'}
+              </p>
+            </button>
+
+            <button onclick="claimInterStageReward('evidence', ${nextStageIdx})" class="text-left rounded-xl p-4 border bg-cyan-950/35 border-cyan-500/60 hover:border-amber-400 hover:bg-cyan-950/55 transition cursor-pointer">
+              <div class="text-lg font-black text-cyan-200">🔎 Mảnh Bằng Chứng</div>
+              <div class="text-xs text-amber-300 font-bold mt-1">Nhận +1 Bằng Chứng (đang giữ: ${G.evidenceTokens})</div>
+              <p class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                Dùng bất cứ lúc nào trong vòng đấu để <strong>soi ngay 1 câu trả lời của Boss là THẬT hay DỐI</strong> trước khi chốt Đọc Vị và Cược.
+              </p>
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function claimInterStageReward(choice, nextStageIdx) {
+      closeModal();
+      if (choice === 'heal' && G.playerFingers < CONFIG.PLAYER_START_FINGERS) {
+        G.playerFingers = Math.min(CONFIG.PLAYER_START_FINGERS, G.playerFingers + 1);
+        Scene3D.restoreOneFinger();
+        HorrorAudio.playHeartbeat();
+        showCenterAlert(`🩹 Đã khâu lại 1 ngón — Hiện có ${G.playerFingers}/5 ngón`);
+      } else {
+        G.evidenceTokens += 1;
+        HorrorAudio.playPageTurn();
+        showCenterAlert(`🔎 Nhận +1 Mảnh Bằng Chứng (đang có ${G.evidenceTokens})`);
+      }
+      startStage(nextStageIdx);
     }
 
     /* =========================================================================
@@ -4113,7 +4435,8 @@
             <div>
               <div class="font-hand-title text-base font-bold text-[#3b2314]">5. Cược &amp; Ngón tay</div>
               <p class="mt-0.5">Chọn <strong>THEO (1 ngón)</strong> hoặc <strong>TỐ (2 ngón)</strong>. Nếu hắn Tố khi bạn Theo, bạn có thể <strong>BỎ BÀI</strong> để chỉ mất 1 ngón.</p>
-              <p class="mt-0.5">Thua bao nhiêu ngón, tự cầm dao chặt bấy nhiêu ngón. Mất hết 5 ngón là chết; hạ đủ 3 kẻ địch (2 / 2 / 3 ngón) là thoát.</p>
+              <p class="mt-0.5">Thua bao nhiêu ngón, tự cầm dao chặt bấy nhiêu ngón. Mất hết 5 ngón là chết; hạ đủ 3 màn (<strong>2 / 3 / 4 ngón</strong>) là thoát.</p>
+              <p class="mt-0.5"><strong>Phần thưởng qua màn:</strong> Chọn <strong>Khâu Vết Thương (+1 ngón)</strong> hoặc <strong>Bằng Chứng</strong> (soi thật/giả 1 lời khai của Boss ngay trong vòng).</p>
             </div>
 
             <div class="ink-rule-box text-[15px] leading-snug">
@@ -4130,17 +4453,22 @@
         const activeBoss = currentBoss();
         const selBoss = BOSS_BY_ID[journalState.selectedBossId] || activeBoss;
         const isCurrent = selBoss.id === activeBoss.id;
+        const defeats = bossDefeatCounts[selBoss.id] || 0;
+        const hideRule = blindDossierMode && defeats === 0;
 
         leftEl.innerHTML = `
           <div class="book-page-content space-y-3.5">
             <div class="border-b-2 border-[#6e4c2b]/40 pb-2 flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div class="font-hand-title text-[12px] uppercase tracking-widest text-[#7a1616] font-bold">
-                  Tầng ${selBoss.tier} · ${CONFIG.BOSS_FINGERS_BY_TIER[selBoss.tier]} ngón tay
+                  Màn ${selBoss.tier} · ${CONFIG.BOSS_FINGERS_BY_TIER[selBoss.tier]} ngón tay
                 </div>
                 <h3 class="font-hand-title text-2xl font-bold text-[#3b2314] leading-tight mt-0.5">${selBoss.name}</h3>
               </div>
-              ${isCurrent ? `<span class="paper-stamp-lie mt-1">ĐANG ĐỐI DIỆN</span>` : ''}
+              <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                ${defeats > 0 ? `<span class="paper-stamp-truth">ĐÃ HẠ ×${defeats}</span>` : ''}
+                ${isCurrent ? `<span class="paper-stamp-lie">ĐANG ĐỐI DIỆN</span>` : ''}
+              </div>
             </div>
 
             <div class="ink-warning-box">
@@ -4150,9 +4478,14 @@
               </p>
             </div>
 
-            <div class="ink-rule-box space-y-1">
+            <div class="ink-rule-box space-y-1.5">
               <div class="font-hand-title text-sm uppercase tracking-wider text-[#3b2314] font-bold">Luật bắt bài:</div>
-              <p class="text-[19px] text-[#1a130e] font-bold leading-snug">${selBoss.rule}</p>
+              ${hideRule
+                ? `<p class="italic text-[16px] text-[#6a4c2d]">🔒 Chế độ Mù Hồ Sơ đang bật — hãy dựa vào lời nhắn trên và tự suy luận. Hạ gục kẻ này lần đầu để mở khóa ghi chép đầy đủ.</p>`
+                : `<p class="text-[19px] text-[#1a130e] font-bold leading-snug">${selBoss.rule}</p>`}
+              <div class="border-t border-[#7a5832]/30 pt-1 text-[16px] text-[#4e341e]">
+                <strong>Phong cách cược:</strong> ${selBoss.ai ? selBoss.ai.style : 'Thận trọng'}
+              </div>
             </div>
 
             ${!isCurrent ? `
@@ -4359,6 +4692,21 @@
       };
       renderRow('scratchpad-tran', G.scratchTran, 'slot-pick-tran', 'tran');
       renderRow('scratchpad-tay', G.scratchTay, 'slot-pick-tay', 'tay');
+
+      const dedEl = document.getElementById('deduction-counter-text');
+      const dedBtn = document.getElementById('btn-deduction-hint');
+      if (dedEl && dedBtn) {
+        dedBtn.textContent = showDeductionCounter ? 'Ẩn' : 'Hiện';
+        if (!showDeductionCounter) {
+          dedEl.textContent = '🔎 Bộ đếm giả thuyết: Đang ẩn';
+        } else if (G.witness && G.playerHand && G.bossForehead) {
+          const vis = [G.witness.id, G.playerHand.id, G.bossForehead.id];
+          const dist = computeExactLogicDistribution(
+            vis, currentBoss().id, G.witness, G.bossForehead, G.roundNum, G.prevFirstCat, G.ledger
+          );
+          dedEl.textContent = `🔎 Giả thuyết hợp lệ: ${dist.validCount} / 30 cặp`;
+        }
+      }
     }
 
     function renderActionConsole() {
@@ -4370,7 +4718,20 @@
         pill.className = 'px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/70 text-amber-300 font-mono-code text-[9px] font-extrabold uppercase';
 
         const earlyBonus = G.questionsAsked > 0 ? getExactReadReward(G.questionsAsked) : 0;
+        const askLedgerStrip = G.ledger.length > 0 ? `
+          <div class="flex flex-wrap items-center gap-1 pb-1.5 mb-1.5 border-b border-white/10 text-[10px] font-mono-code">
+            ${G.ledger.map((e, idx) => {
+              const verTag = e.verified
+                ? (e.wasLie ? `<span class="ml-1 px-1 rounded bg-red-900/90 text-red-200 font-black">DỐI</span>` : `<span class="ml-1 px-1 rounded bg-emerald-900/90 text-emerald-200 font-black">THẬT</span>`)
+                : (G.evidenceTokens > 0 ? `<button onclick="useEvidenceOnLedger(${idx})" title="Dùng 1 Bằng Chứng để soi thật/giả câu này" class="ml-1 px-1 rounded bg-cyan-900/85 hover:bg-cyan-700 text-cyan-100 border border-cyan-400/60 font-bold cursor-pointer">🔎 Soi</button>` : '');
+              return `<span class="px-2 py-0.5 rounded bg-black/80 border border-amber-500/35 text-slate-200 inline-flex items-center">
+                <strong class="text-amber-300 mr-1">C${e.turnIdx + 1}</strong> ${Q_BY_ID[e.qId].short} → <strong class="text-white ml-1">${formatAnswerShort(e.qId, e.ans)}</strong>${verTag}
+              </span>`;
+            }).join('')}
+          </div>
+        ` : '';
         box.innerHTML = `
+          ${askLedgerStrip}
           <div class="flex flex-wrap items-center gap-1.5">
             ${ALL_QUESTIONS.map(q => {
               const used = G.playerAskedIds.includes(q.id);
@@ -4388,11 +4749,14 @@
         const readReady = G.readMode === 'PASS' || Boolean(G.readCardId);
         const ledgerStrip = G.ledger.length > 0 ? `
           <div class="flex flex-wrap items-center gap-1 pb-1.5 border-b border-white/10 text-[10px] font-mono-code">
-            ${G.ledger.map(e => `
-              <span class="px-2 py-0.5 rounded bg-black/80 border border-amber-500/35 text-slate-200">
-                <strong class="text-amber-300">C${e.turnIdx + 1}</strong> ${Q_BY_ID[e.qId].short} → <strong class="text-white">${formatAnswerShort(e.qId, e.ans)}</strong>
-              </span>
-            `).join('')}
+            ${G.ledger.map((e, idx) => {
+              const verTag = e.verified
+                ? (e.wasLie ? `<span class="ml-1 px-1 rounded bg-red-900/90 text-red-200 font-black">DỐI</span>` : `<span class="ml-1 px-1 rounded bg-emerald-900/90 text-emerald-200 font-black">THẬT</span>`)
+                : (G.evidenceTokens > 0 ? `<button onclick="useEvidenceOnLedger(${idx})" title="Dùng 1 Bằng Chứng để soi thật/giả câu này" class="ml-1 px-1 rounded bg-cyan-900/85 hover:bg-cyan-700 text-cyan-100 border border-cyan-400/60 font-bold cursor-pointer">🔎 Soi</button>` : '');
+              return `<span class="px-2 py-0.5 rounded bg-black/80 border border-amber-500/35 text-slate-200 inline-flex items-center">
+                <strong class="text-amber-300 mr-1">C${e.turnIdx + 1}</strong> ${Q_BY_ID[e.qId].short} → <strong class="text-white ml-1">${formatAnswerShort(e.qId, e.ans)}</strong>${verTag}
+              </span>`;
+            }).join('')}
           </div>
         ` : '';
 
@@ -4436,10 +4800,18 @@
 
     function renderAll() {
       const boss = currentBoss();
+      const sMeta = CONFIG.STAGE_META[boss.tier];
       document.getElementById('hdr-stage').textContent = `${G.stageIdx + 1}/3`;
+      const stTitleEl = document.getElementById('hdr-stage-title');
+      if (stTitleEl && sMeta) stTitleEl.textContent = `— ${sMeta.title}`;
       document.getElementById('hdr-round').textContent = G.roundNum;
       document.getElementById('boss-tier-badge').textContent = `T${boss.tier}`;
       document.getElementById('boss-name').textContent = boss.name;
+      const evEl = document.getElementById('evidence-hud-badge');
+      if (evEl) {
+        evEl.textContent = `🔎 Bằng chứng: ${G.evidenceTokens}`;
+        evEl.classList.toggle('hidden', G.evidenceTokens <= 0);
+      }
 
       Scene3D.syncBossFingers3D(G.bossFingers, false);
       let bfHtml = '';
@@ -4565,8 +4937,9 @@
         !bossDeterministicTrigger('sieu_phan_xa', 'rank_3', 0, CARD_BY_ID.khien_2, CARD_BY_ID.mat_2, CARD_BY_ID.dao_1, CARD_BY_ID.khien_3, 1, null) &&
         bossDeterministicTrigger('sieu_phan_xa', 'rank_3', 0, CARD_BY_ID.khien_2, CARD_BY_ID.mat_2, CARD_BY_ID.dao_1, CARD_BY_ID.khien_3, 2, 'rank')
       );
-      add('QA-15', 'T3 Kẻ Bắt Lời & Phu Nhân Mặt Nạ giữ đúng lời thề',
+      add('QA-15', 'T3 Kẻ Bắt Lời (So SỐ luôn thật) & Phu Nhân Mặt Nạ (C3 luôn thật)',
         !isTier3QuestionEligibleForLie('bat_loi', 'compare_rank', 0, CARD_BY_ID.dao_1) &&
+        isTier3QuestionEligibleForLie('bat_loi', 'compare_suit', 0, CARD_BY_ID.dao_1) &&
         !isTier3QuestionEligibleForLie('phu_nhan', 'rank_1', 2, CARD_BY_ID.dao_1)
       );
       add('QA-16', 'T3 Gã Mù (±1 lá) & Chủ Bàn (chất Nhân Chứng luôn thật)',
@@ -4580,11 +4953,11 @@
         [{ turnIdx: 0, qId: 'rank_1', ans: '0' }, { turnIdx: 1, qId: 'suit_dao', ans: '0' }, { turnIdx: 2, qId: 'suit_mat', ans: '0' }]
       );
       add('QA-17', 'Bộ lọc Logic Thuần giữ đúng 2 cặp hợp lệ duy nhất', exactTest.validCount === 2);
-      add('QA-18', 'Cấu trúc Run: 5 ngón người chơi · 3 Boss (2/2/3 ngón)',
+      add('QA-18', 'Đường cong độ bền mới: 5 ngón người chơi · 3 Màn (2 / 3 / 4 ngón)',
         CONFIG.PLAYER_START_FINGERS === 5 &&
         CONFIG.BOSS_FINGERS_BY_TIER[1] === 2 &&
-        CONFIG.BOSS_FINGERS_BY_TIER[2] === 2 &&
-        CONFIG.BOSS_FINGERS_BY_TIER[3] === 3
+        CONFIG.BOSS_FINGERS_BY_TIER[2] === 3 &&
+        CONFIG.BOSS_FINGERS_BY_TIER[3] === 4
       );
 
       // QA-19: Tie on Total Score resolved by Read Bonus
@@ -4618,13 +4991,77 @@
         document.getElementById('film-micro-grain') !== null
       );
 
+      // QA-23: Exhaustive Tier 3 guaranteed-lie check across worst-case immune question traps
+      let t3GuaranteedOk = true;
+      for (const bId of ['bat_loi', 'phu_nhan', 'ga_mu', 'chu_ban']) {
+        const traps = [
+          ['rank_1', 'rank_2', 'compare_rank'],
+          ['compare_rank', 'rank_1', 'suit_dao'],
+          ['rank_1', 'suit_dao', 'compare_suit'],
+          ['suit_dao', 'rank_2', 'rank_3']
+        ];
+        for (const seq of traps) {
+          for (const targetTurn of [0, 1, 2]) {
+            let liedCount = 0;
+            const asked = [];
+            for (let ti = 0; ti < 3; ti++) {
+              const qId = seq[ti];
+              asked.push(qId);
+              if (liedCount === 0 && isTier3QuestionEligibleForLie(bId, qId, ti, CARD_BY_ID.dao_2)) {
+                const must = tier3MustLieNow(bId, ti, CARD_BY_ID.dao_2, asked);
+                if (ti >= targetTurn || must) liedCount += 1;
+              }
+            }
+            if (liedCount !== 1) t3GuaranteedOk = false;
+          }
+        }
+      }
+      add('QA-23', 'Tầng 3 đảm bảo 100% dối ĐÚNG 1 câu trong 3 câu (không sót 0 dối)', t3GuaranteedOk);
+
+      // QA-24: All 12 Bosses have distinct AI betting profiles
+      add('QA-24', 'Cả 12 Boss đều có hồ sơ cá tính cược AI riêng biệt',
+        BOSS_POOL.every(b => b.ai && typeof b.ai.raiseThr === 'number' && typeof b.ai.callThr === 'number') &&
+        BOSS_BY_ID.dao_phu.ai.raiseThr < BOSS_BY_ID.boi_toan.ai.raiseThr &&
+        BOSS_BY_ID.that_tha.ai.bluffRate === 0 &&
+        BOSS_BY_ID.trao_tro.ai.bluffRate > 0.3
+      );
+
+      // QA-25: Adaptive AI increases bluff rate when player folds often
+      const bT2 = BOSS_BY_ID.trao_tro;
+      const baseD = decideBossStake(bT2, CARD_BY_ID.dao_2, CARD_BY_ID.khien_1, CARD_BY_ID.dao_3, 3, { facedRaises: 0, folds: 0, openingStreak: 0, roundsPlayed: 0, playerRaises: 0 }, 0.52);
+      const adaptD = decideBossStake(bT2, CARD_BY_ID.dao_2, CARD_BY_ID.khien_1, CARD_BY_ID.dao_3, 3, { facedRaises: 2, folds: 2, openingStreak: 0, roundsPlayed: 2, playerRaises: 0 }, 0.52);
+      add('QA-25', 'AI Tầng 2–3 thích nghi tăng Bluff khi người chơi hay Bỏ bài',
+        !baseD.isBluff && adaptD.isBluff && adaptD.adaptReason === 'fold_exploit'
+      );
+
+      // QA-26: Evidence verification strictly filters hypothesis set
+      const t3NoEv = computeExactLogicDistribution(
+        ['dao_2', 'mat_1', 'khien_3'], 'phu_nhan', CARD_BY_ID.dao_2, CARD_BY_ID.khien_3, 1, null,
+        [
+          { turnIdx: 0, qId: 'rank_1', ans: '1', wasLie: false, verified: false },
+          { turnIdx: 1, qId: 'rank_2', ans: '0', wasLie: true,  verified: false },
+          { turnIdx: 2, qId: 'suit_dao', ans: '1', wasLie: false, verified: false }
+        ]
+      );
+      const t3WithEv = computeExactLogicDistribution(
+        ['dao_2', 'mat_1', 'khien_3'], 'phu_nhan', CARD_BY_ID.dao_2, CARD_BY_ID.khien_3, 1, null,
+        [
+          { turnIdx: 0, qId: 'rank_1', ans: '1', wasLie: false, verified: true },
+          { turnIdx: 1, qId: 'rank_2', ans: '0', wasLie: true,  verified: true },
+          { turnIdx: 2, qId: 'suit_dao', ans: '1', wasLie: false, verified: false }
+        ]
+      );
+      add('QA-26', 'Bằng Chứng (Soi lời khai) lọc chuẩn tập giả thuyết Tầng 3',
+        t3WithEv.validCount > 0 && t3WithEv.validCount <= t3NoEv.validCount
+      );
+
       const passed = checks.filter(c => c.ok).length;
       showModal(`
         <div class="space-y-3">
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <div>
               <div class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">Kiểm định tự động — CUT THE LIE</div>
-              <h3 class="text-base font-black text-white">Kết quả QA 22: ${passed}/${checks.length} đạt chuẩn</h3>
+              <h3 class="text-base font-black text-white">Kết quả QA 26: ${passed}/${checks.length} đạt chuẩn</h3>
             </div>
             <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-base px-2">✕</button>
           </div>
@@ -4645,6 +5082,7 @@
        10. BOOTSTRAP & MAIN ANIMATION LOOP
        ========================================================================= */
     window.onload = function () {
+      loadMetaPrefs();
       VHSController.init();
       try {
         const savedVhs = localStorage.getItem('ctl_vhs_on');
