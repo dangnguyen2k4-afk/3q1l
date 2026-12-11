@@ -1,0 +1,3459 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ÁN TRÁN (BLIND VERDICT) v6.3 — Luật Cứng 100% Logic</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #040203;
+      color: #e5e7eb;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    /* Fullscreen 3D WebGL Canvas */
+    #horror-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      cursor: grab;
+    }
+    #horror-canvas:active { cursor: grabbing; }
+    #horror-canvas.ritual-cursor { cursor: crosshair !important; }
+    .mode-ps1 {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Post-Processing Horror Overlays */
+    .overlay-hd {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.82) 100%);
+    }
+    .overlay-crt {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.30) 50%),
+        radial-gradient(circle at center, transparent 46%, rgba(0, 0, 0, 0.86) 100%);
+      background-size: 100% 3px, 100% 100%;
+    }
+
+    @keyframes dreadPulse {
+      0%, 100% { opacity: 0; }
+      15% { opacity: 0.85; }
+      35% { opacity: 0.22; }
+      55% { opacity: 0.92; }
+      100% { opacity: 0; }
+    }
+    .dread-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 30%, rgba(175, 10, 14, 0.90) 100%);
+      opacity: 0;
+    }
+    .dread-vignette.pulsing {
+      animation: dreadPulse 1.1s ease-out 1;
+    }
+
+    /* Translucent Noir Panels */
+    .panel-noir {
+      background: rgba(9, 8, 12, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(190, 130, 70, 0.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+    }
+    .panel-ghost {
+      background: rgba(8, 7, 10, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .boss-subtitle {
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 1), 0 0 22px rgba(153, 27, 27, 0.7);
+      background: linear-gradient(90deg, transparent 0%, rgba(10, 4, 6, 0.76) 18%, rgba(10, 4, 6, 0.76) 82%, transparent 100%);
+    }
+
+    /* Collapsible Left & Right Edge Drawers (>80% Center Unobstructed) */
+    .edge-drawer-left {
+      position: fixed;
+      top: 50%;
+      left: 0;
+      transform: translate(-100%, -50%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 25;
+    }
+    .edge-drawer-left:hover,
+    .edge-drawer-left.open {
+      transform: translate(0, -50%);
+    }
+    .edge-tab-left {
+      position: absolute;
+      left: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+    }
+
+    .edge-drawer-right {
+      position: fixed;
+      top: 50%;
+      right: 0;
+      transform: translate(100%, -50%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 25;
+    }
+    .edge-drawer-right:hover,
+    .edge-drawer-right.open {
+      transform: translate(0, -50%);
+    }
+    .edge-tab-right {
+      position: absolute;
+      right: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+    }
+
+    /* Compact Bottom Action Bar */
+    .bottom-dock {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translate(-50%, 0);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 24;
+    }
+    .bottom-dock.tucked {
+      transform: translate(-50%, calc(100% - 34px));
+    }
+    .bottom-dock.tucked:hover {
+      transform: translate(-50%, 0);
+    }
+    .bottom-dock.ritual-hidden {
+      transform: translate(-50%, 120%) !important;
+      pointer-events: none !important;
+    }
+
+    /* Buttons */
+    .btn-amber {
+      background: linear-gradient(180deg, #e0a952 0%, #9b6b23 100%);
+      color: #0b0806;
+      border: 1px solid #fde68a;
+      box-shadow: 0 4px 14px rgba(212, 163, 89, 0.32);
+      transition: all 0.14s ease;
+    }
+    .btn-amber:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-amber:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(0.7); }
+
+    .btn-crimson {
+      background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%);
+      color: #fff;
+      border: 1px solid #fca5a5;
+      box-shadow: 0 4px 16px rgba(220, 38, 38, 0.42);
+      transition: all 0.14s ease;
+    }
+    .btn-crimson:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+    .btn-crimson:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(0.7); }
+
+    .btn-dark {
+      background: linear-gradient(180deg, #1f2430 0%, #11141c 100%);
+      color: #e5e7eb;
+      border: 1px solid #3f4859;
+      transition: all 0.14s ease;
+    }
+    .btn-dark:hover:not(:disabled) { border-color: #d4a359; color: #fde68a; transform: translateY(-1px); }
+    .btn-dark:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-choice-active {
+      background: rgba(185, 28, 28, 0.45) !important;
+      border-color: #f87171 !important;
+      color: #fff !important;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.38);
+    }
+    .btn-amber-active {
+      background: rgba(217, 119, 6, 0.38) !important;
+      border-color: #fbbf24 !important;
+      color: #fef3c7 !important;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.34);
+    }
+    .btn-cyan-active {
+      background: rgba(8, 145, 178, 0.38) !important;
+      border-color: #38bdf8 !important;
+      color: #e0f2fe !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.34);
+    }
+
+    /* 2-Row Scratchpad States */
+    .slot-none { background: rgba(15, 18, 26, 0.9); border-color: #374151; color: #e5e7eb; }
+    .slot-elim { background: rgba(10, 10, 12, 0.5); border-color: #1f2937; color: #4b5563; text-decoration: line-through; opacity: 0.42; }
+    .slot-pick-tran { background: rgba(14, 65, 86, 0.92); border-color: #38bdf8; color: #e0f2fe; box-shadow: 0 0 8px rgba(56, 189, 248, 0.35); }
+    .slot-pick-tay  { background: rgba(94, 22, 26, 0.92); border-color: #f87171; color: #fee2e2; box-shadow: 0 0 8px rgba(248, 113, 113, 0.35); }
+
+    .dark-scroll::-webkit-scrollbar { width: 5px; }
+    .dark-scroll::-webkit-scrollbar-track { background: rgba(10, 10, 14, 0.5); }
+    .dark-scroll::-webkit-scrollbar-thumb { background: #3f4654; border-radius: 3px; }
+    .dark-scroll::-webkit-scrollbar-thumb:hover { background: #d4a359; }
+  </style>
+</head>
+<body class="text-sm">
+
+  <!-- 3D WEBGL HORROR CANVAS -->
+  <canvas id="horror-canvas"></canvas>
+  <div id="crt-overlay" class="overlay-hd"></div>
+  <div id="dread-vignette" class="dread-vignette"></div>
+
+  <!-- 1. ULTRA-MINIMAL TOP CORNERS -->
+  <div class="fixed top-0 left-0 right-0 z-20 px-3 sm:px-5 pt-3 flex items-start justify-between gap-3 pointer-events-none">
+    <!-- Top-Left: Boss Identity & Fingers -->
+    <div class="pointer-events-auto flex flex-col gap-1">
+      <div class="flex items-center gap-2">
+        <span id="boss-tier-badge" class="px-1.5 py-0.5 rounded bg-red-950/90 border border-red-600/60 text-[9px] font-extrabold text-red-200 uppercase tracking-wider">T1</span>
+        <h2 id="boss-name" class="text-xs sm:text-sm font-black text-white/95 tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">Gã Thật Thà Nóng Tính</h2>
+        <div id="boss-fingers-hud" class="flex items-center gap-0.5 ml-1"></div>
+      </div>
+      <div class="flex items-center gap-2 text-[10px] font-mono-code">
+        <span class="text-slate-400">Trận <strong id="hdr-stage" class="text-amber-300">1/3</strong> · Vòng <strong id="hdr-round" class="text-white">1</strong></span>
+        <span class="text-slate-600">|</span>
+        <span id="early-bonus-badge" class="text-amber-300/90 font-bold">1/2/3c: +4/+3/+2đ</span>
+      </div>
+    </div>
+
+    <!-- Top-Right: Camera Toggle + Settings Gear -->
+    <div class="pointer-events-auto flex flex-col items-end gap-1.5">
+      <div class="flex items-center gap-1.5">
+        <div class="panel-ghost rounded-lg p-0.5 flex items-center text-[10px] font-extrabold">
+          <button onclick="setCameraView('boss')" id="view-boss" class="px-2.5 py-1 rounded-md bg-red-900/90 text-white transition">👁 Boss</button>
+          <button onclick="setCameraView('hand')" id="view-hand" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition">🖐 Tay &amp; Bàn</button>
+        </div>
+        <button onclick="toggleSettingsMenu()" id="btn-settings" title="Cài đặt & Công cụ" class="panel-ghost hover:border-amber-400/70 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-200 hover:text-amber-200 transition">⚙</button>
+      </div>
+
+      <!-- Settings Popover -->
+      <div id="settings-menu" class="hidden panel-noir rounded-xl p-2.5 w-56 space-y-2 border-slate-700/80">
+        <div class="flex items-center justify-between text-[10px] font-bold text-slate-300">
+          <span>Đồ họa:</span>
+          <div class="flex items-center bg-black/80 border border-slate-700 rounded p-0.5">
+            <button onclick="setQuality('hd')" id="q-hd" class="px-2 py-0.5 rounded text-[9px] font-extrabold bg-amber-500 text-black transition">HD NOIR</button>
+            <button onclick="setQuality('ps1')" id="q-ps1" class="px-2 py-0.5 rounded text-[9px] font-extrabold text-slate-300 transition">PS1</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="toggleAudio()" id="btn-audio" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold">🔊 SFX Bật</button>
+          <button onclick="openRulesModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-300">📜 Luật v6.3</button>
+          <button onclick="triggerTestChopRitual(); toggleSettingsMenu(false);" class="col-span-2 btn-crimson py-1.5 px-2 rounded text-[10px] font-extrabold">🔪 Test Chặt Tay</button>
+          <button onclick="openQAChecklistModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-cyan-300">🧪 QA 18</button>
+          <button onclick="startNewRun()" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-red-300">↻ Chơi Lại</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 3D CARD HOVER TOOLTIP -->
+  <div id="card-hover-tooltip" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none panel-noir rounded-lg px-3 py-1.5 text-center border-amber-500/50">
+    <div id="tooltip-slot" class="text-[9px] uppercase font-extrabold tracking-widest text-amber-300"></div>
+    <div id="tooltip-card" class="text-sm font-black font-mono-code text-white"></div>
+  </div>
+
+  <!-- 3. SELF-HARM CLEAVER RITUAL PROMPT -->
+  <div id="ritual-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex flex-col items-center gap-1">
+    <div id="ritual-step-badge" class="px-3 py-1 rounded-full bg-red-950/95 border border-red-400 text-red-100 font-mono-code text-xs font-black tracking-wider shadow-[0_0_25px_rgba(220,38,38,0.75)] animate-pulse">
+      🔪 NGHI THỨC TRẢ GIÁ — CHẶT NGÓN 1/1
+    </div>
+    <div id="ritual-instruction" class="panel-noir px-4 py-1.5 rounded-lg text-xs text-amber-200 font-bold text-center border-red-500/50">
+      Bấm vào con dao phay bên phải (hoặc bấm bất kỳ trên bàn) để cầm dao lên!
+    </div>
+  </div>
+
+  <!-- 4. CINEMATIC SUBTITLE & CENTER ALERT -->
+  <div class="fixed bottom-24 left-1/2 -translate-x-1/2 z-10 w-full max-w-2xl px-4 flex flex-col items-center gap-1.5 pointer-events-none">
+    <div id="center-alert" class="hidden px-3.5 py-1 rounded-full bg-red-950/90 border border-red-400/80 text-red-100 font-mono-code text-[11px] font-extrabold shadow-2xl"></div>
+    <div id="boss-speech-box" class="hidden boss-subtitle w-full text-center px-6 py-1.5 text-xs sm:text-[13px] text-red-100/95 italic tracking-wide font-medium"></div>
+  </div>
+
+  <!-- 5. LEFT COLLAPSIBLE EDGE DRAWER: BOSS PROFILE & TRANSCRIPT -->
+  <aside id="drawer-left" class="edge-drawer-left panel-noir rounded-r-xl p-3 w-[280px] sm:w-[310px] border-l-0 border-amber-500/35">
+    <button onclick="toggleLeftDrawer()" class="edge-tab-left panel-noir rounded-r-lg px-1.5 py-3 text-[10px] font-extrabold tracking-widest text-amber-300 hover:text-white border-l-0 cursor-pointer">
+      HỒ SƠ &amp; BIÊN BẢN
+    </button>
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Hồ Sơ Hành Vi Boss</span>
+        <button onclick="toggleLeftDrawer(false)" class="text-[11px] text-slate-400 hover:text-white px-1">✕</button>
+      </div>
+      <div id="boss-rule-box" class="text-[11px] text-amber-100/95 leading-snug bg-black/55 p-2 rounded-lg border border-amber-500/25"></div>
+      <div class="border-t border-white/10 pt-2">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Biên Bản Thẩm Vấn (Vòng này)</div>
+        <div id="qa-ledger" class="dark-scroll max-h-[210px] overflow-y-auto space-y-1.5 text-[11px]"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 6. RIGHT COLLAPSIBLE EDGE DRAWER: 2-ROW INDEPENDENT SCRATCHPAD -->
+  <aside id="drawer-right" class="edge-drawer-right panel-noir rounded-l-xl p-3 w-[295px] sm:w-[335px] border-r-0 border-cyan-500/35">
+    <button onclick="toggleRightDrawer()" class="edge-tab-right panel-noir rounded-l-lg px-1.5 py-3 text-[10px] font-extrabold tracking-widest text-cyan-300 hover:text-white border-r-0 cursor-pointer">
+      SỔ NHÁP 2 HÀNG
+    </button>
+    <div class="space-y-2">
+      <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-cyan-300">Sổ Nháp 6 Lá Ẩn</span>
+        <div class="flex items-center gap-1.5">
+          <button onclick="toggleLogicHint()" id="btn-logic-hint" class="text-[9px] px-1.5 py-0.5 rounded border border-slate-700 bg-black/70 text-slate-400 hover:text-amber-300 font-bold transition">
+            Gợi ý Logic 100%: TẮT
+          </button>
+          <button onclick="resetScratchpad()" class="text-[9px] text-slate-400 hover:text-amber-300 font-bold">Xóa</button>
+          <button onclick="toggleRightDrawer(false)" class="text-[11px] text-slate-400 hover:text-white px-1">✕</button>
+        </div>
+      </div>
+      <div class="text-[9px] text-slate-400">Bấm ô: Trống → ✕ Loại → ★ Chốt nghi (4 lá ngoài ván).</div>
+
+      <div>
+        <div class="text-[9px] font-extrabold uppercase text-cyan-300 mb-1">Hàng 1 — TRÁN BẠN (P_fore):</div>
+        <div id="scratchpad-tran" class="grid grid-cols-6 gap-1"></div>
+      </div>
+      <div>
+        <div class="text-[9px] font-extrabold uppercase text-red-300 mb-1">Hàng 2 — TAY BOSS (B_hand):</div>
+        <div id="scratchpad-tay" class="grid grid-cols-6 gap-1"></div>
+      </div>
+      <div id="logic-hint-box" class="hidden p-2 rounded bg-cyan-950/50 border border-cyan-500/35 text-[9px] font-mono-code text-cyan-200 space-y-0.5"></div>
+    </div>
+  </aside>
+
+  <!-- 7. COMPACT BOTTOM ACTION BAR -->
+  <div id="bottom-dock" class="bottom-dock w-[96%] max-w-3xl panel-noir rounded-t-2xl border-b-0 px-3 pt-1.5 pb-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono-code pb-1.5 border-b border-white/10">
+      <div class="flex items-center gap-2">
+        <span id="phase-pill" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/70 text-amber-300 text-[9px] font-extrabold uppercase">CÂU 1/3</span>
+        <span class="text-slate-400">Trán <strong id="hud-boss-forehead" class="text-cyan-300">?</strong></span>
+        <span class="text-slate-400">Chứng <strong id="hud-witness" class="text-amber-300">?</strong></span>
+        <span class="text-slate-400">Tay <strong id="hud-player-hand" class="text-red-300">?</strong></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <div id="player-fingers-hud" class="flex items-center gap-0.5" title="5 Ngón Tay Thật"></div>
+        <button onclick="toggleDockTuck()" id="btn-tuck-dock" title="Thu gọn / Mở rộng thanh lệnh (Space)" class="px-1.5 py-0.5 rounded bg-black/70 border border-slate-700 text-[9px] text-slate-300 hover:border-amber-400 transition">▾</button>
+      </div>
+    </div>
+    <div id="action-console" class="pt-2"></div>
+  </div>
+
+  <!-- MODAL OVERLAY -->
+  <div id="modal-overlay" class="fixed inset-0 bg-black/84 backdrop-blur-sm hidden items-center justify-center z-50 p-3 sm:p-4">
+    <div id="modal-card" class="bg-[#100c10] border border-red-800/80 rounded-2xl max-w-2xl w-full p-5 shadow-[0_20px_60px_rgba(0,0,0,0.95)] max-h-[92vh] overflow-y-auto dark-scroll"></div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. CONFIGURATION & CORE CARD/SCORE/TIE-BREAK ENGINE (v6.3 DETERMINISTIC)
+       ========================================================================= */
+    const CONFIG = {
+      PLAYER_START_FINGERS: 5,
+      BOSS_FINGERS_BY_TIER: { 1: 2, 2: 2, 3: 3 },
+      RUN_BOSS_TIERS: [1, 2, 3],
+
+      // Early Verdict Exact Read Rewards (+4 / +3 / +2) & Penalty (-2)
+      EXACT_READ_REWARD_BY_QCOUNT: { 1: 4, 2: 3, 3: 2 },
+      EXACT_READ_PENALTY_WRONG: -2,
+      PRESENCE_READ_REWARD: 1,
+      PRESENCE_READ_PENALTY: -1,
+
+      // Boss Stake & Bluff Heuristics
+      BOSS_RAISE_THRESHOLD: 0.64,
+      BOSS_BLUFF_THRESHOLD: 0.24,
+      BOSS_BLUFF_CHANCE_BY_TIER: { 1: 0.12, 2: 0.20, 3: 0.28 },
+      CALL_THRESHOLD: 0.40,
+
+      SHOW_LOGIC_HINT_DEFAULT: false,
+      HYP_DISPLAY_TOP_N: 3
+    };
+
+    const SUIT_MAP = {
+      dao:   { id: 'dao',   name: 'Đao',   sym: '🗡', ascii: '†', color: '#f87171', border: '#ef4444', bg: '#2b090c' },
+      khien: { id: 'khien', name: 'Khiên', sym: '🛡', ascii: '◊', color: '#38bdf8', border: '#0ea5e9', bg: '#082032' },
+      mat:   { id: 'mat',   name: 'Mắt',   sym: '👁', ascii: '⊙', color: '#fbbf24', border: '#f59e0b', bg: '#2b1e06' }
+    };
+    const SUITS = ['dao', 'khien', 'mat'];
+    const RANKS = [1, 2, 3];
+
+    const FULL_DECK = [];
+    const CARD_BY_ID = {};
+    for (const s of SUITS) {
+      for (const r of RANKS) {
+        const c = {
+          id: `${s}_${r}`,
+          suit: s,
+          rank: r,
+          short: `${SUIT_MAP[s].ascii}${r}`,
+          label: `${SUIT_MAP[s].name} ${r}`
+        };
+        FULL_DECK.push(c);
+        CARD_BY_ID[c.id] = c;
+      }
+    }
+
+    // Cyclic Suit Duel: Đao > Mắt > Khiên > Đao
+    function compareSuits(sA, sB) {
+      if (sA === sB) return 0;
+      if ((sA === 'dao' && sB === 'mat') || (sA === 'mat' && sB === 'khien') || (sA === 'khien' && sB === 'dao')) return 1;
+      return -1;
+    }
+
+    function baseScore(cardA, cardB) {
+      if (cardA.rank === cardB.rank) {
+        if (cardA.rank === 1) return 13; // Song Át
+        if (cardA.rank === 2) return 11; // Đôi 2
+        return 10;                       // Đôi 3
+      }
+      if (cardA.suit === cardB.suit) return cardA.rank + cardB.rank + 3; // Đồng chất (6..8)
+      return cardA.rank + cardB.rank;                                     // Bài lẻ (3..5)
+    }
+
+    function evalHand(handCard, foreCard) {
+      const score = baseScore(handCard, foreCard);
+      let type = 'Bài Lẻ';
+      if (handCard.rank === foreCard.rank) {
+        type = handCard.rank === 1 ? 'Song Át (1-1)' : (handCard.rank === 2 ? 'Đôi 2 (2-2)' : 'Đôi 3 (3-3)');
+      } else if (handCard.suit === foreCard.suit) {
+        type = `Đồng Chất ${SUIT_MAP[handCard.suit].name}`;
+      }
+      return { score, type };
+    }
+
+    // Deterministic Tie-Break (Proven 0 ties across all 15,120 valid deals)
+    function compareWithTieBreak(pFinal, bFinal, pHand, pFore, bHand, bFore) {
+      if (pFinal !== bFinal) {
+        return { winner: pFinal > bFinal ? 'player' : 'boss', tieBreak: null };
+      }
+      const s1 = compareSuits(pHand.suit, bHand.suit);
+      if (s1 !== 0) {
+        return {
+          winner: s1 > 0 ? 'player' : 'boss',
+          tieBreak: `Chất Tay (${SUIT_MAP[pHand.suit].name} vs ${SUIT_MAP[bHand.suit].name})`
+        };
+      }
+      const s2 = compareSuits(pFore.suit, bFore.suit);
+      if (s2 !== 0) {
+        return {
+          winner: s2 > 0 ? 'player' : 'boss',
+          tieBreak: `Chất Trán (${SUIT_MAP[pFore.suit].name} vs ${SUIT_MAP[bFore.suit].name})`
+        };
+      }
+      if (pHand.rank !== bHand.rank) {
+        return {
+          winner: pHand.rank > bHand.rank ? 'player' : 'boss',
+          tieBreak: `Số Tay (${pHand.rank} vs ${bHand.rank})`
+        };
+      }
+      if (pFore.rank !== bFore.rank) {
+        return {
+          winner: pFore.rank > bFore.rank ? 'player' : 'boss',
+          tieBreak: `Số Trán (${pFore.rank} vs ${bFore.rank})`
+        };
+      }
+      return { winner: pHand.id > bHand.id ? 'player' : 'boss', tieBreak: 'ID Dự Phòng' };
+    }
+
+    // 8 Interrogation Questions about Boss's 2 visible cards: (P_fore Trán Bạn, B_hand Tay Boss)
+    const ALL_QUESTIONS = [
+      { id: 'rank_1',       cat: 'rank', target: 1,       short: 'Có mấy lá số 1?' },
+      { id: 'rank_2',       cat: 'rank', target: 2,       short: 'Có mấy lá số 2?' },
+      { id: 'rank_3',       cat: 'rank', target: 3,       short: 'Có mấy lá số 3?' },
+      { id: 'suit_dao',     cat: 'suit', target: 'dao',   short: 'Có mấy lá Đao (🗡)?' },
+      { id: 'suit_khien',   cat: 'suit', target: 'khien', short: 'Có mấy lá Khiên (🛡)?' },
+      { id: 'suit_mat',     cat: 'suit', target: 'mat',   short: 'Có mấy lá Mắt (👁)?' },
+      { id: 'compare_rank', cat: 'cmp',  target: 'rank',  short: 'So SỐ: Trán Bạn vs Tay Boss?' },
+      { id: 'compare_suit', cat: 'cmp',  target: 'suit',  short: 'So CHẤT: Trán Bạn vs Tay Boss?' }
+    ];
+    const Q_BY_ID = Object.fromEntries(ALL_QUESTIONS.map(q => [q.id, q]));
+
+    function evalQuestion(qId, pFore, bHand) {
+      const q = Q_BY_ID[qId];
+      if (q.cat === 'rank') return String((pFore.rank === q.target ? 1 : 0) + (bHand.rank === q.target ? 1 : 0));
+      if (q.cat === 'suit') return String((pFore.suit === q.target ? 1 : 0) + (bHand.suit === q.target ? 1 : 0));
+      if (qId === 'compare_rank') {
+        if (pFore.rank < bHand.rank) return '<';
+        if (pFore.rank > bHand.rank) return '>';
+        return '=';
+      }
+      if (qId === 'compare_suit') {
+        const c = compareSuits(pFore.suit, bHand.suit);
+        if (c === 0) return '=';
+        return c > 0 ? '>' : '<';
+      }
+      return '0';
+    }
+
+    function formatAnswer(qId, ans) {
+      if (qId === 'compare_rank') {
+        if (ans === '<') return 'Trán Bạn < Tay Boss';
+        if (ans === '>') return 'Trán Bạn > Tay Boss';
+        return 'Trán Bạn = Tay Boss';
+      }
+      if (qId === 'compare_suit') {
+        if (ans === '=') return 'Cùng chất';
+        if (ans === '>') return 'Trán khắc Tay';
+        return 'Tay khắc Trán';
+      }
+      return `${ans} lá`;
+    }
+
+    function getDirectionalTip(qId, ans) {
+      if (qId === 'compare_rank') {
+        if (ans === '<') return 'Nếu thật: Trán Bạn nhỏ số hơn Tay Boss';
+        if (ans === '>') return 'Nếu thật: Trán Bạn lớn số hơn Tay Boss';
+        return 'Nếu thật: 2 lá bằng số nhau';
+      }
+      if (qId === 'compare_suit') {
+        if (ans === '=') return 'Nếu thật: 2 lá cùng chất';
+        if (ans === '>') return 'Nếu thật: Chất Trán khắc Chất Tay (Đao>Mắt>Khiên)';
+        return 'Nếu thật: Chất Tay khắc Chất Trán (Đao>Mắt>Khiên)';
+      }
+      return '';
+    }
+
+    /* =========================================================================
+       2. 12 BOSSES — v6.3 STRICT 100% DETERMINISTIC HABITS (ZERO RNG NOISE)
+       ========================================================================= */
+    const BOSS_POOL = [
+      { id: 'that_tha', tier: 1, name: 'Gã Thật Thà Nóng Tính', mask: 'saw',
+        ruleText: 'TẬT CỨNG (100% / 0%): Nói dối 100% ở câu ĐẦU TIÊN nếu Tay Boss là số 1 VÀ bị hỏi trúng Số 1 hoặc đúng Chất của lá đó (tối đa 1 lần). Mọi trường hợp khác → 100% THẬT.',
+        intro: '"Ta chẳng bao giờ nói dối... trừ khi ngươi đụng đúng lá Át ta đang nắm trong tay."' },
+      { id: 'boi_toan', tier: 1, name: 'Ả Bói Toán', mask: 'blank',
+        ruleText: 'TẬT CỨNG (100% / 0%): Nói dối 100% ở câu Đếm Số/Chất ĐẦU TIÊN có đáp án thật = 0 (bịa lên 1 hoặc 2). Mọi câu khác (và câu So Sánh) → 100% THẬT.',
+        intro: '"Ta ghét con số 0 trống rỗng. Câu đếm đầu tiên bằng 0 ta chắc chắn sẽ bịa ra con số khác."' },
+      { id: 'dao_phu', tier: 1, name: 'Tên Đao Phủ', mask: 'saw',
+        ruleText: 'TẬT CỨNG (100% / 0%): Nếu điểm cặp (Trán Bạn, Tay Boss) ≥ 7 HOẶC Tay Boss = 3 → Dối 100% Câu 1, rồi THẬT Câu 2 & 3. Ngược lại → 100% THẬT cả 3 câu.',
+        intro: '"Hai lá trước mắt đủ mạnh (≥ 7đ) hoặc tay ta nắm quân 3 là ta nói dối ngay câu đầu. Không thì thật cả 3 câu."' },
+      { id: 'say_ruou', tier: 1, name: 'Gã Say Rượu', mask: 'blank',
+        ruleText: 'TẬT CỨNG (100% / 0%): Nói dối 100% ở câu ĐẦU TIÊN bị hỏi So SỐ, So CHẤT hoặc Số 2 (tối đa 1 lần). Mọi câu khác (và sau khi đã dối) → 100% THẬT.',
+        intro: '"Hức... câu đầu tiên ngươi bắt ta So Sánh hay đếm Số 2 là ta nói nhầm ngay. Còn lại ta khai thật hết."' },
+
+      { id: 'phan_chieu', tier: 2, name: 'Kẻ Phản Chiếu', mask: 'blank',
+        ruleText: 'TẬT CỨNG (100% / 0%): Nói dối 100% ở câu So Sánh ĐẦU TIÊN (So SỐ hoặc So CHẤT). Mọi câu Đếm Số/Chất (và câu So Sánh thứ hai) → 100% THẬT.',
+        intro: '"Phép so sánh đầu tiên luôn bị bẻ ngược trong gương. Mọi câu đếm còn lại đều là sự thật."' },
+      { id: 'goa_den', tier: 2, name: 'Bà Góa Đen', mask: 'saw',
+        ruleText: 'TẬT CỨNG (100% / 0%): Nếu Tay Boss mang chất Đao (🗡) và bị hỏi Chất Đao → CHẮC CHẮN DỐI 100%. Mọi trường hợp khác → 100% THẬT.',
+        intro: '"Nếu tay ta đang cầm Đao, đừng mong nghe sự thật khi ngươi hỏi thẳng vào chất Đao."' },
+      { id: 'trao_tro', tier: 2, name: 'Tên Tráo Trở', mask: 'saw',
+        ruleText: 'TẬT CỨNG (100% / 0%): Nếu 2 lá Boss thấy (Trán Bạn & Tay Boss) là ĐÔI hoặc ĐỒNG CHẤT → Dối 100% Câu 1, rồi THẬT Câu 2 & 3. Khác cả Số lẫn Chất → 100% THẬT cả 3 câu.',
+        intro: '"Hai lá trước mắt ta mà thành Đôi hay Đồng Chất, ta sẽ tung hỏa mù ngay câu mở màn."' },
+      { id: 'sieu_phan_xa', tier: 2, name: 'Kẻ Siêu Phản Xạ', mask: 'blank',
+        ruleText: 'TẬT CỨNG (100% / 0%): Vòng 1 → 100% THẬT cả 3 câu. Từ Vòng 2+: dối 100% ở câu ĐẦU TIÊN trùng nhóm (Số / Chất / So Sánh) với câu mở màn vòng trước; không trùng → 100% THẬT.',
+        intro: '"Vòng đầu ta khai thật cả ba. Từ vòng sau, hễ ngươi lặp lại nhóm câu mở màn vòng trước là ta nói dối."' },
+
+      { id: 'bat_loi', tier: 3, name: 'Kẻ Bắt Lời', mask: 'judge',
+        ruleText: 'LỜI THỀ THÉP: Dối bí mật tối đa 1 câu Đếm Số/Chất, nhưng TUYỆT ĐỐI 100% THẬT (0% dối) ở mọi câu So SỐ & So CHẤT.',
+        intro: '"Lời thề so sánh là tuyệt đối. Còn trong mấy câu đếm Số/Chất, ta sẽ giấu một lời nói dối."' },
+      { id: 'mu_sat_nhan', tier: 3, name: 'Gã Mù Sát Nhân', mask: 'saw',
+        ruleText: 'LỜI THỀ THÉP: Dối tối đa 1 lượt bí mật, nhưng khi dối câu Đếm Số/Chất BẮT BUỘC lệch đúng ±1 đơn vị (không bao giờ đảo 0↔2).',
+        intro: '"Ta chỉ bẻ lệch sự thật đúng một nấc ở một câu duy nhất. Dùng logic mà lần ra."' },
+      { id: 'phu_nhan', tier: 3, name: 'Phu Nhân Mặt Nạ', mask: 'blank',
+        ruleText: 'LỜI THỀ THÉP: Dối bí mật tối đa 1 lần ở Câu 1 hoặc Câu 2, và TUYỆT ĐỐI 100% THẬT (0% dối) ở Câu 3.',
+        intro: '"Một trong hai câu đầu có thể là dối trá. Đến câu thứ ba, chiếc mặt nạ bắt buộc phải nói thật."' },
+      { id: 'tham_phan', tier: 3, name: 'Lão Thẩm Phán', mask: 'judge',
+        ruleText: 'LỜI THỀ THÉP: Đầu mỗi vòng công khai đeo 1 trong 3 Mặt Nạ Tầng 3 (Kẻ Bắt Lời / Gã Mù / Phu Nhân) và tuân thủ TUYỆT ĐỐI lời thề của mặt nạ đó.',
+        intro: '"Mỗi vòng một bản án, một chiếc mặt nạ. Hãy đọc kỹ lời thề ta đang đeo trước khi hỏi."' }
+    ];
+
+    const JUDGE_MASK_META = {
+      bat_loi:     { name: 'Mặt Nạ Kẻ Bắt Lời', rule: 'TUYỆT ĐỐI 100% THẬT mọi câu So Sánh (So SỐ & So CHẤT); dối bí mật tối đa 1 câu Đếm.' },
+      mu_sat_nhan: { name: 'Mặt Nạ Gã Mù',      rule: 'Dối tối đa 1 lượt bí mật, nhưng câu Đếm Số/Chất BẮT BUỘC lệch đúng ±1 đơn vị (không 0↔2).' },
+      phu_nhan:    { name: 'Mặt Nạ Phu Nhân',   rule: 'Dối tối đa 1 lần ở Câu 1 hoặc Câu 2; TUYỆT ĐỐI 100% THẬT ở Câu 3.' }
+    };
+
+    function getEffectiveBossId(bossId, activeMask) {
+      return bossId === 'tham_phan' ? (activeMask || 'bat_loi') : bossId;
+    }
+
+    function bossDeterministicTrigger(effBossId, qId, turnIdx, pFore, bHand, roundNum, prevFirstCat) {
+      const q = Q_BY_ID[qId];
+      const truth = evalQuestion(qId, pFore, bHand);
+      switch (effBossId) {
+        case 'that_tha': {
+          const hit = bHand.rank === 1 && ((q.cat === 'rank' && q.target === 1) || (q.cat === 'suit' && q.target === bHand.suit));
+          return { triggered: hit, reason: hit ? 'Tay Boss = 1 và bị hỏi trúng Số 1 / Chất Tay Boss' : 'Không chạm Át trên Tay Boss' };
+        }
+        case 'boi_toan': {
+          const hit = q.cat !== 'cmp' && truth === '0';
+          return { triggered: hit, reason: hit ? 'Câu Đếm đầu tiên có đáp án thật = 0' : (q.cat === 'cmp' ? 'Câu So Sánh luôn thật' : 'Đáp án thật khác 0') };
+        }
+        case 'dao_phu': {
+          const cond = (baseScore(pFore, bHand) >= 7 || bHand.rank === 3);
+          const hit = turnIdx === 0 && cond;
+          return { triggered: hit, reason: hit ? 'Điểm cặp ≥ 7 hoặc Tay Boss = 3 → Dối Câu 1' : (cond ? 'Chỉ dối ở Câu 1' : 'Điểm cặp < 7 và Tay Boss ≠ 3') };
+        }
+        case 'say_ruou': {
+          const hit = (q.cat === 'cmp' || qId === 'rank_2');
+          return { triggered: hit, reason: hit ? 'Chạm câu So Sánh / Số 2 đầu tiên' : 'Không phải So Sánh hay Số 2' };
+        }
+        case 'phan_chieu': {
+          const hit = q.cat === 'cmp';
+          return { triggered: hit, reason: hit ? 'Câu So Sánh đầu tiên' : 'Câu Đếm luôn thật' };
+        }
+        case 'goa_den': {
+          const hit = bHand.suit === 'dao' && qId === 'suit_dao';
+          return { triggered: hit, reason: hit ? 'Tay Boss chất Đao và bị hỏi thẳng Chất Đao' : 'Tay Boss không phải Đao hoặc không hỏi Chất Đao' };
+        }
+        case 'trao_tro': {
+          const same = (pFore.rank === bHand.rank || pFore.suit === bHand.suit);
+          const hit = turnIdx === 0 && same;
+          return { triggered: hit, reason: hit ? 'Trán Bạn & Tay Boss là Đôi hoặc Đồng Chất → Dối Câu 1' : (same ? 'Chỉ dối ở Câu 1' : 'Hai lá khác cả Số lẫn Chất') };
+        }
+        case 'sieu_phan_xa': {
+          if (roundNum === 1) {
+            return { triggered: false, reason: 'Vòng 1 luôn khai thật 100% cả 3 câu' };
+          }
+          const hit = prevFirstCat !== null && q.cat === prevFirstCat;
+          const catLabel = prevFirstCat === 'rank' ? 'Số' : (prevFirstCat === 'suit' ? 'Chất' : 'So Sánh');
+          return { triggered: hit, reason: hit ? `Trùng nhóm mở màn vòng trước (${catLabel})` : `Không trùng nhóm mở màn vòng trước (${catLabel})` };
+        }
+        default:
+          return { triggered: false, reason: '' };
+      }
+    }
+
+    function bossAllowedWrongAnswers(effBossId, qId, truthVal) {
+      const q = Q_BY_ID[qId];
+      const allVals = q.cat === 'cmp' ? ['<', '=', '>'] : ['0', '1', '2'];
+      if (effBossId === 'mu_sat_nhan' && q.cat !== 'cmp') {
+        if (truthVal === '0') return ['1'];
+        if (truthVal === '2') return ['1'];
+        return ['0', '2'];
+      }
+      return allVals.filter(v => v !== truthVal);
+    }
+
+    /* =========================================================================
+       3. PROCEDURAL WEB AUDIO HORROR SFX ENGINE (ZERO EXTERNAL URLS)
+       ========================================================================= */
+    const HorrorAudio = {
+      ctx: null,
+      enabled: true,
+      ambientGain: null,
+      started: false,
+
+      ensureContext() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        if (!this.started && this.ctx) {
+          this.startAmbient();
+          this.started = true;
+        }
+        return this.ctx;
+      },
+
+      startAmbient() {
+        try {
+          const ctx = this.ctx;
+          this.ambientGain = ctx.createGain();
+          this.ambientGain.gain.value = 0.05;
+          this.ambientGain.connect(ctx.destination);
+
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.value = 48;
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 115;
+          osc.connect(lp).connect(this.ambientGain);
+          osc.start();
+        } catch (e) {}
+      },
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.ambientGain) this.ambientGain.gain.value = this.enabled ? 0.05 : 0;
+        if (this.enabled) this.ensureContext();
+        return this.enabled;
+      },
+
+      playCard() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(190, t);
+        osc.frequency.exponentialRampToValueAtTime(65, t + 0.07);
+        g.gain.setValueAtTime(0.18, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.09);
+      },
+
+      playFlicker() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const bufSize = Math.floor(ctx.sampleRate * 0.09);
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 1600;
+        const g = ctx.createGain(); g.gain.value = 0.08;
+        src.connect(bp).connect(g).connect(ctx.destination);
+        src.start(t);
+      },
+
+      playHeartbeat() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const beat = (delay, freq) => {
+          const t = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(28, t + 0.22);
+          g.gain.setValueAtTime(0.32, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(t); osc.stop(t + 0.25);
+        };
+        beat(0, 68);
+        beat(0.24, 56);
+      },
+
+      playKnifeGrab() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(920, t);
+        osc.frequency.exponentialRampToValueAtTime(2200, t + 0.14);
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = 800;
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.connect(hp).connect(g).connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.19);
+      },
+
+      playVisceralChop() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+
+        const thud = ctx.createOscillator();
+        const thudG = ctx.createGain();
+        thud.type = 'sine';
+        thud.frequency.setValueAtTime(115, t);
+        thud.frequency.exponentialRampToValueAtTime(24, t + 0.28);
+        thudG.gain.setValueAtTime(0.65, t);
+        thudG.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+        thud.connect(thudG).connect(ctx.destination);
+        thud.start(t); thud.stop(t + 0.31);
+
+        const dur = 0.26;
+        const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) {
+          const env = Math.pow(1 - i / d.length, 1.6);
+          d[i] = (Math.random() * 2 - 1) * env;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.setValueAtTime(980, t); bp.Q.value = 1.4;
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.55, t);
+        noise.connect(bp).connect(ng).connect(ctx.destination);
+        noise.start(t);
+
+        const ring = ctx.createOscillator();
+        const ringG = ctx.createGain();
+        ring.type = 'square';
+        ring.frequency.setValueAtTime(1480, t);
+        ring.frequency.exponentialRampToValueAtTime(1120, t + 0.22);
+        ringG.gain.setValueAtTime(0.06, t);
+        ringG.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        ring.connect(ringG).connect(ctx.destination);
+        ring.start(t); ring.stop(t + 0.25);
+      }
+    };
+
+    function toggleAudio() {
+      const on = HorrorAudio.toggle();
+      const btn = document.getElementById('btn-audio');
+      btn.textContent = on ? '🔊 SFX Bật' : '🔇 SFX Tắt';
+      btn.classList.toggle('text-red-300', !on);
+    }
+
+    /* =========================================================================
+       4. 3D WEBGL HORROR SCENE, ANATOMICAL HANDS & CLEAVER RITUAL (THREE.JS r128)
+       ========================================================================= */
+    const Scene3D = {
+      ready: false,
+      scene: null,
+      camera: null,
+      renderer: null,
+      clock: null,
+      quality: 'hd',
+      tex: {},
+      raycaster: new THREE.Raycaster(),
+      mouseNDC: new THREE.Vector2(0, 0),
+
+      ambientLight: null,
+      deskSpot: null,
+      deskBounceLight: null,
+      bossFaceLight: null,
+      deskBulbMat: null,
+      deskConeMat: null,
+      bunkerRedSpot: null,
+
+      witnessCardMesh: null,
+      playerHandMesh: null,
+      bossHandMesh: null,
+      bossForeheadMesh: null,
+      hoverableCards: [],
+      hoveredCard: null,
+
+      playerBodyGroup: null,
+      choppingBlock: null,
+      leftHandGroup: null,
+      fingerObjs: [],
+      intactFingers: [true, true, true, true, true],
+      incisionGuide: null,
+
+      cleaverRestingGroup: null,
+      rightHandCleaverGroup: null,
+      chopPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.24),
+
+      bloodParticles: [],
+      bloodDecals: [],
+      severedFingers: [],
+
+      bossRoot: null,
+      bossUpperBody: null,
+      bossHead: null,
+      bossMaskMesh: null,
+      bossMaskMat: null,
+      bossBowtieGroup: null,
+      bossTieMesh: null,
+      bossEyes: [],
+      bossLeftHand: null,
+      bossRightHand: null,
+      bossWagerFingerObjs: [],
+      bossIntactFingerCount: -1,
+      fanBlades: null,
+      dustPoints: null,
+
+      ritual: {
+        active: false,
+        stage: 'IDLE',
+        chopsRemaining: 0,
+        chopsTotal: 0,
+        isTestMode: false,
+        onComplete: null,
+        hoveredFingerIdx: -1,
+        chopAnimT: 0,
+        targetPos: new THREE.Vector3(-1.35, 0.72, 0.78),
+        currentPos: new THREE.Vector3(-0.65, 0.75, 0.95)
+      },
+
+      deskFlickerTimer: 0,
+      deskAutoClock: 3.8,
+      blackoutTimer: 0,
+      stareTimer: 0,
+      redFlashTimer: 0,
+      shakePower: 0,
+      dutchAngleTarget: 0,
+      viewMode: 'boss',
+      camTarget: { yaw: 0, pitch: 0.16, dist: 4.05, lookY: 1.24, lookZ: -1.15 },
+      camCurrent: { yaw: 0, pitch: 0.16, dist: 4.05, lookY: 1.24, lookZ: -1.15 },
+      pointer: { x: 0, y: 0 },
+      isDragging: false,
+      dragStart: { x: 0, y: 0 },
+
+      init() {
+        try {
+          if (typeof THREE === 'undefined') return;
+          const canvas = document.getElementById('horror-canvas');
+          if (!canvas) return;
+
+          this.clock = new THREE.Clock();
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color(0x070203);
+          this.scene.fog = new THREE.FogExp2(0x070203, 0.088);
+
+          this.camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.08, 60);
+          this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          this.renderer.toneMappingExposure = 1.18;
+
+          this.buildTextures();
+          this.buildBunkerChamber();
+          this.buildTableAndDeskLamp();
+          this.buildPlayerBodyAndAnatomicalHand();
+          this.buildRightHandAndCleaver();
+          this.buildRebuiltKillerBoss();
+          this.buildDust();
+          this.bindControls();
+
+          this.ready = true;
+          this.setQuality('hd');
+        } catch (err) {
+          console.error('Scene3D Init failed:', err);
+        }
+      },
+
+      makeTex(w, h, fn) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        fn(c.getContext('2d'), w, h);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      },
+
+      makeCardTexture(card, topTag) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 356;
+        const ctx = c.getContext('2d');
+        if (!card) {
+          ctx.fillStyle = '#141018'; ctx.fillRect(0, 0, 256, 356);
+          ctx.strokeStyle = '#b48a46'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 240, 340);
+          ctx.strokeStyle = 'rgba(212,163,89,0.28)'; ctx.lineWidth = 3; ctx.strokeRect(22, 22, 212, 312);
+          ctx.fillStyle = '#d4a359'; ctx.font = 'bold 26px monospace'; ctx.textAlign = 'center';
+          ctx.fillText(topTag || 'TAY ĐỊCH', 128, 66);
+          ctx.font = 'bold 138px serif'; ctx.fillText('?', 128, 232);
+          return new THREE.CanvasTexture(c);
+        }
+        const st = SUIT_MAP[card.suit];
+        ctx.fillStyle = st.bg; ctx.fillRect(0, 0, 256, 356);
+        ctx.strokeStyle = st.border; ctx.lineWidth = 12; ctx.strokeRect(8, 8, 240, 340);
+        ctx.strokeStyle = 'rgba(255,255,255,0.26)'; ctx.lineWidth = 3; ctx.strokeRect(24, 24, 208, 308);
+        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(topTag || st.name.toUpperCase(), 128, 56);
+        ctx.fillStyle = st.color; ctx.font = 'bold 124px serif'; ctx.fillText(st.ascii, 128, 206);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 74px monospace'; ctx.fillText(String(card.rank), 128, 302);
+        return new THREE.CanvasTexture(c);
+      },
+
+      buildTextures() {
+        this.tex.steel = this.makeTex(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#1b1819'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 140; i++) {
+            ctx.fillStyle = `rgba(${78 + Math.random() * 42}, ${22 + Math.random() * 18}, 14, 0.24)`;
+            ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, 12 + Math.random() * 34, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.strokeStyle = '#090809'; ctx.lineWidth = 4;
+          for (let p = 0; p <= w; p += 128) {
+            ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
+          }
+          ctx.fillStyle = '#423b3c';
+          for (let y = 14; y < h; y += 128) {
+            for (let x = 14; x < w; x += 32) { ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill(); }
+          }
+        });
+
+        this.tex.tableWood = this.makeTex(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#26130d'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 240; i++) {
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(8,4,2,0.5)' : 'rgba(72,38,24,0.32)';
+            ctx.lineWidth = 1 + Math.random() * 3;
+            const y = Math.random() * h;
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y + (Math.random() - 0.5) * 8); ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(12,6,4,0.75)'; ctx.lineWidth = 2;
+          for (let i = 0; i < 18; i++) {
+            ctx.beginPath(); ctx.moveTo(40 + Math.random() * 140, 290 + Math.random() * 160);
+            ctx.lineTo(60 + Math.random() * 140, 310 + Math.random() * 160); ctx.stroke();
+          }
+        });
+
+        this.tex.skin = this.makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#cfa890';
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 90; i++) {
+            const warm = i % 2 === 0;
+            ctx.fillStyle = warm ? 'rgba(168, 114, 92, 0.14)' : 'rgba(182, 162, 148, 0.12)';
+            ctx.beginPath();
+            ctx.arc(Math.random() * w, Math.random() * h, 10 + Math.random() * 28, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = 'rgba(62, 96, 104, 0.22)';
+          ctx.lineWidth = 2.2;
+          for (let v = 0; v < 5; v++) {
+            ctx.beginPath();
+            let vx = 40 + v * 44, vy = 256;
+            ctx.moveTo(vx, vy);
+            for (let s = 0; s < 5; s++) {
+              vx += (Math.random() - 0.5) * 26;
+              vy -= 48;
+              ctx.lineTo(vx, vy);
+            }
+            ctx.stroke();
+          }
+          for (let p = 0; p < 1400; p++) {
+            ctx.fillStyle = p % 3 === 0 ? 'rgba(95, 58, 44, 0.14)' : 'rgba(235, 206, 186, 0.10)';
+            ctx.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5);
+          }
+        });
+
+        this.tex.suitFabric = this.makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#111216'; ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)'; ctx.lineWidth = 1;
+          for (let x = 0; x < w; x += 8) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        });
+
+        // Mask 1: Saw Porcelain
+        this.tex.maskSaw = this.makeTex(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#ece7dc'; ctx.fillRect(0, 0, w, h);
+          const grad = ctx.createRadialGradient(w * 0.5, h * 0.46, 35, w * 0.5, h * 0.5, 250);
+          grad.addColorStop(0, 'rgba(255,255,255,0.25)'); grad.addColorStop(1, 'rgba(55,50,48,0.52)');
+          ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#050406';
+          ctx.beginPath(); ctx.ellipse(210, 232, 24, 17, -0.1, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(302, 232, 24, 17, 0.1, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#161212'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(182, 204); ctx.quadraticCurveTo(210, 192, 238, 208); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(330, 204); ctx.quadraticCurveTo(302, 192, 274, 208); ctx.stroke();
+          const drawSpiral = (cx, cy, dir) => {
+            ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 5.5; ctx.beginPath();
+            for (let a = 0; a < Math.PI * 4.5; a += 0.14) {
+              const r = 2 + a * 2.15;
+              const px = cx + Math.cos(a * dir) * r, py = cy + Math.sin(a * dir) * r;
+              if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          };
+          drawSpiral(190, 290, 1); drawSpiral(322, 290, -1);
+          ctx.strokeStyle = '#221d1d'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.moveTo(222, 336); ctx.lineTo(222, 420); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(290, 336); ctx.lineTo(290, 420); ctx.stroke();
+          ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(218, 340); ctx.quadraticCurveTo(256, 352, 294, 340); ctx.stroke();
+          ctx.strokeStyle = '#090707'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(222, 340); ctx.lineTo(290, 340); ctx.stroke();
+        });
+
+        // Mask 2: Blank Cracked Alabaster
+        this.tex.maskBlank = this.makeTex(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#e0dbd0'; ctx.fillRect(0, 0, w, h);
+          const grad = ctx.createRadialGradient(w * 0.5, h * 0.46, 30, w * 0.5, h * 0.5, 250);
+          grad.addColorStop(0, 'rgba(255,255,255,0.22)'); grad.addColorStop(1, 'rgba(26,24,25,0.58)');
+          ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#040405';
+          ctx.beginPath(); ctx.ellipse(210, 236, 21, 15, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(302, 236, 21, 15, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#181414'; ctx.beginPath(); ctx.ellipse(256, 338, 24, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(20,16,16,0.72)'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(210, 250); ctx.lineTo(202, 298); ctx.lineTo(220, 336);
+          ctx.moveTo(312, 162); ctx.lineTo(298, 220); ctx.stroke();
+        });
+
+        // Mask 3: Obsidian-Iron Judge
+        this.tex.maskJudge = this.makeTex(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#17191f'; ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#525c70'; ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(256, 128); ctx.lineTo(172, 218); ctx.lineTo(192, 362); ctx.lineTo(256, 414);
+          ctx.lineTo(320, 362); ctx.lineTo(340, 218); ctx.closePath(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(256, 128); ctx.lineTo(256, 414); ctx.moveTo(172, 218); ctx.lineTo(340, 218); ctx.stroke();
+          ctx.fillStyle = '#030304';
+          ctx.beginPath(); ctx.moveTo(186, 232); ctx.lineTo(240, 242); ctx.lineTo(234, 256); ctx.lineTo(192, 248); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(326, 232); ctx.lineTo(272, 242); ctx.lineTo(278, 256); ctx.lineTo(320, 248); ctx.closePath(); ctx.fill();
+        });
+
+        this.tex.cardBack = this.makeCardTexture(null, 'TAY ĐỊCH');
+      },
+
+      buildBunkerChamber() {
+        this.ambientLight = new THREE.AmbientLight(0x3a181a, 0.52);
+        this.scene.add(this.ambientLight);
+
+        const wallMat = new THREE.MeshStandardMaterial({ map: this.tex.steel, roughness: 0.84, metalness: 0.28 });
+        const darkMetal = new THREE.MeshStandardMaterial({ color: 0x181b20, metalness: 0.82, roughness: 0.38 });
+
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), wallMat);
+        backWall.position.set(0, 2.2, -4.6); backWall.receiveShadow = true;
+
+        const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), wallMat);
+        leftWall.position.set(-5.6, 2.2, 0.2); leftWall.rotation.y = Math.PI / 2; leftWall.receiveShadow = true;
+
+        const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), wallMat);
+        rightWall.position.set(5.6, 2.2, 0.2); rightWall.rotation.y = -Math.PI / 2; rightWall.receiveShadow = true;
+
+        const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), wallMat);
+        ceiling.position.set(0, 5.8, 0.2); ceiling.rotation.x = Math.PI / 2;
+
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(14, 12),
+          new THREE.MeshStandardMaterial({ color: 0x090708, roughness: 0.95 })
+        );
+        floor.position.set(0, -1.75, 0.2); floor.rotation.x = -Math.PI / 2;
+
+        this.scene.add(backWall, leftWall, rightWall, ceiling, floor);
+
+        // Industrial Exhaust Fan & Red Backlight Behind Boss
+        const fanRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.14, 12, 24), darkMetal);
+        fanRing.position.set(-0.95, 2.45, -4.45);
+        this.scene.add(fanRing);
+
+        this.fanBlades = new THREE.Group();
+        this.fanBlades.position.set(-0.95, 2.45, -4.48);
+        this.scene.add(this.fanBlades);
+
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 12), darkMetal);
+        hub.rotation.x = Math.PI / 2;
+        this.fanBlades.add(hub);
+
+        for (let i = 0; i < 6; i++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.38, 0.04), darkMetal);
+          const angle = (i / 6) * Math.PI * 2;
+          blade.position.set(Math.cos(angle) * 0.72, Math.sin(angle) * 0.72, 0);
+          blade.rotation.z = angle + Math.PI / 2;
+          blade.rotation.y = 0.25;
+          blade.castShadow = true;
+          this.fanBlades.add(blade);
+        }
+
+        this.bunkerRedSpot = new THREE.SpotLight(0xe11d48, 5.2, 16, Math.PI * 0.48, 0.45, 1.1);
+        this.bunkerRedSpot.position.set(-0.95, 2.55, -5.2);
+        this.bunkerRedSpot.target.position.set(0.1, 0.75, 0.4);
+        this.bunkerRedSpot.castShadow = true;
+        this.bunkerRedSpot.shadow.mapSize.set(1024, 1024);
+        this.scene.add(this.bunkerRedSpot, this.bunkerRedSpot.target);
+
+        const alarmBulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xff2244 })
+        );
+        alarmBulb.position.set(2.35, 3.55, -4.48);
+        this.scene.add(alarmBulb);
+
+        for (let i = 0; i < 2; i++) {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 10), darkMetal);
+          pipe.rotation.x = Math.PI / 2;
+          pipe.position.set(-5.35, 2.8 + i * 0.55, 0);
+          this.scene.add(pipe);
+        }
+      },
+
+      buildTableAndDeskLamp() {
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x202429, metalness: 0.82, roughness: 0.35 });
+
+        const tableMat = new THREE.MeshStandardMaterial({
+          map: this.tex.tableWood,
+          roughness: 0.68,
+          metalness: 0.08
+        });
+        const tableMesh = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 3.8), tableMat);
+        tableMesh.position.set(0, -0.14, 0.2);
+        tableMesh.receiveShadow = true;
+        this.scene.add(tableMesh);
+
+        // 3D Table Cards (Witness, Player Hand, Boss Hidden Hand)
+        this.witnessCardMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.66, 0.024, 0.94),
+          new THREE.MeshStandardMaterial({ map: this.tex.cardBack, roughness: 0.34 })
+        );
+        this.witnessCardMesh.position.set(0.0, 0.015, -0.05);
+        this.witnessCardMesh.castShadow = true;
+        this.witnessCardMesh.receiveShadow = true;
+        this.witnessCardMesh.userData = { cardRole: 'witness', baseY: 0.015, baseRotX: 0, baseRotY: 0 };
+        this.scene.add(this.witnessCardMesh);
+
+        this.playerHandMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.66, 0.024, 0.94),
+          new THREE.MeshStandardMaterial({ map: this.tex.cardBack, roughness: 0.34 })
+        );
+        this.playerHandMesh.position.set(1.18, 0.015, 0.82);
+        this.playerHandMesh.rotation.y = -0.22;
+        this.playerHandMesh.castShadow = true;
+        this.playerHandMesh.receiveShadow = true;
+        this.playerHandMesh.userData = { cardRole: 'playerHand', baseY: 0.015, baseRotX: 0, baseRotY: -0.22 };
+        this.scene.add(this.playerHandMesh);
+
+        this.bossHandMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.62, 0.024, 0.86),
+          new THREE.MeshStandardMaterial({ map: this.tex.cardBack, roughness: 0.42 })
+        );
+        this.bossHandMesh.position.set(-0.38, 0.015, -0.86);
+        this.bossHandMesh.rotation.y = 0.10;
+        this.bossHandMesh.castShadow = true;
+        this.bossHandMesh.receiveShadow = true;
+        this.bossHandMesh.userData = { cardRole: 'bossHand', baseY: 0.015, baseRotX: 0, baseRotY: 0.10 };
+        this.scene.add(this.bossHandMesh);
+
+        // Gooseneck Interrogation Desk Lamp
+        const lampRoot = new THREE.Group();
+        lampRoot.position.set(2.35, 0, 0.35);
+        this.scene.add(lampRoot);
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.14, 18), ironMat);
+        base.position.y = 0.07;
+        base.castShadow = true;
+        lampRoot.add(base);
+
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.55, 10), ironMat);
+        stem.position.set(0.04, 0.82, -0.05);
+        stem.rotation.z = 0.12;
+        stem.castShadow = true;
+        lampRoot.add(stem);
+
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.92, 10), ironMat);
+        arm.position.set(-0.34, 1.66, -0.15);
+        arm.rotation.z = 1.28;
+        arm.castShadow = true;
+        lampRoot.add(arm);
+
+        const headLocalPos = new THREE.Vector3(-0.78, 1.82, -0.22);
+        const headWorldPos = lampRoot.position.clone().add(headLocalPos);
+        const tableCenterTarget = new THREE.Vector3(0.0, 0.02, -0.05);
+        const beamDir = tableCenterTarget.clone().sub(headWorldPos).normalize();
+        const beamDist = headWorldPos.distanceTo(tableCenterTarget);
+
+        const shadeHead = new THREE.Group();
+        shadeHead.position.copy(headLocalPos);
+        shadeHead.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), beamDir);
+        lampRoot.add(shadeHead);
+
+        const shade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.34, 0.46, 18, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0x26292e, metalness: 0.78, roughness: 0.35, side: THREE.DoubleSide })
+        );
+        shadeHead.add(shade);
+
+        this.deskBulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a3 });
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), this.deskBulbMat);
+        bulb.position.y = -0.12;
+        shadeHead.add(bulb);
+
+        const beamLen = beamDist + 0.18;
+        this.deskConeMat = new THREE.MeshBasicMaterial({
+          color: 0xffd28a,
+          transparent: true,
+          opacity: 0.09,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const cone = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 1.32, beamLen, 24, 1, true),
+          this.deskConeMat
+        );
+        cone.position.y = -0.22 - beamLen * 0.5;
+        shadeHead.add(cone);
+
+        this.deskSpot = new THREE.SpotLight(0xffcf87, 3.2, 12, Math.PI * 0.42, 0.55, 1.15);
+        this.deskSpot.position.copy(headWorldPos);
+        this.deskSpot.target.position.copy(tableCenterTarget);
+        this.deskSpot.castShadow = true;
+        this.deskSpot.shadow.mapSize.set(1024, 1024);
+        this.deskSpot.shadow.bias = -0.0005;
+        this.scene.add(this.deskSpot, this.deskSpot.target);
+
+        this.deskBounceLight = new THREE.PointLight(0xffcf88, 1.15, 6.8, 1.5);
+        this.deskBounceLight.position.set(0.0, 0.68, -0.35);
+        this.scene.add(this.deskBounceLight);
+
+        this.bossFaceLight = new THREE.PointLight(0xffe4c4, 2.35, 5.4, 1.35);
+        this.bossFaceLight.position.set(0.0, 1.60, -1.20);
+        this.scene.add(this.bossFaceLight);
+      },
+
+      createLimbSegment(pStart, pEnd, rStart, rEnd, mat, radialSegs = 12) {
+        const dir = pEnd.clone().sub(pStart);
+        const len = dir.length();
+        const geo = new THREE.CylinderGeometry(rEnd, rStart, len, radialSegs);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(pStart).addScaledVector(dir, 0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      },
+
+      createAnatomicalHand(options = {}) {
+        const isLeft = options.isLeft !== false;
+        const isGloved = Boolean(options.isGloved);
+        const fingerCurl = options.fingerCurl || 0.04;
+        const skinMat = options.skinMat;
+        const creaseMat = options.creaseMat || skinMat;
+        const nailMat = options.nailMat;
+        const stumpMat = options.stumpMat;
+        const boneMat = options.boneMat;
+        const mirror = isLeft ? 1 : -1;
+
+        const handGroup = new THREE.Group();
+
+        const shape = new THREE.Shape();
+        shape.moveTo(-0.088 * mirror, 0.00);
+        shape.bezierCurveTo(-0.128 * mirror, 0.07, -0.144 * mirror, 0.21, -0.138 * mirror, 0.315);
+        shape.bezierCurveTo(-0.075 * mirror, 0.352, 0.068 * mirror, 0.356, 0.136 * mirror, 0.322);
+        shape.bezierCurveTo(0.156 * mirror, 0.235, 0.166 * mirror, 0.135, 0.132 * mirror, 0.052);
+        shape.bezierCurveTo(0.112 * mirror, 0.012, 0.098 * mirror, -0.005, 0.088 * mirror, 0.00);
+        shape.closePath();
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+          depth: 0.030,
+          bevelEnabled: true,
+          bevelThickness: 0.018,
+          bevelSize: 0.015,
+          bevelSegments: 5,
+          curveSegments: 14
+        });
+        extrudeGeo.rotateX(-Math.PI / 2);
+
+        const posAttr = extrudeGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+          const vx = posAttr.getX(i);
+          const vy = posAttr.getY(i);
+          const vz = posAttr.getZ(i);
+          if (vy > 0.018) {
+            const normX = Math.max(-1, Math.min(1, vx / 0.16));
+            const normZ = Math.max(-1, Math.min(1, (vz + 0.17) / 0.18));
+            const arch = Math.max(0, 1 - normX * normX * 0.78 - normZ * normZ * 0.65) * 0.016;
+            posAttr.setY(i, vy + arch);
+          }
+        }
+        extrudeGeo.computeVertexNormals();
+
+        const palmMesh = new THREE.Mesh(extrudeGeo, skinMat);
+        palmMesh.position.set(0, 0.018, 0);
+        palmMesh.castShadow = true;
+        palmMesh.receiveShadow = true;
+        handGroup.add(palmMesh);
+
+        if (!isGloved) {
+          const tendonXs = [-0.102, -0.036, 0.032, 0.100];
+          tendonXs.forEach((tx, ti) => {
+            const tendon = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.22, 8), creaseMat);
+            tendon.rotation.x = Math.PI / 2;
+            tendon.scale.set(1.0, 1.0, 0.35);
+            tendon.position.set(tx * mirror * 0.92, 0.068 - Math.abs(ti - 1.5) * 0.003, -0.175);
+            tendon.rotation.y = (tx * mirror) * -0.18;
+            handGroup.add(tendon);
+          });
+        }
+
+        const webShape = new THREE.Shape();
+        webShape.moveTo(0.105 * mirror, 0.13);
+        webShape.quadraticCurveTo(0.168 * mirror, 0.175, 0.195 * mirror, 0.225);
+        webShape.quadraticCurveTo(0.145 * mirror, 0.255, 0.115 * mirror, 0.305);
+        webShape.closePath();
+        const webGeo = new THREE.ExtrudeGeometry(webShape, {
+          depth: 0.016,
+          bevelEnabled: true,
+          bevelThickness: 0.011,
+          bevelSize: 0.010,
+          bevelSegments: 3
+        });
+        webGeo.rotateX(-Math.PI / 2);
+        const webMesh = new THREE.Mesh(webGeo, skinMat);
+        webMesh.position.set(0, 0.016, 0);
+        webMesh.castShadow = true;
+        handGroup.add(webMesh);
+
+        const fingerSpecs = [
+          { name: 'Ngón Út',    x: -0.112, z: -0.320, rotY:  0.09, len: [0.125, 0.092, 0.075], rad: [0.029, 0.025, 0.021, 0.017], isThumb: false },
+          { name: 'Ngón Áp Út', x: -0.040, z: -0.345, rotY:  0.03, len: [0.160, 0.118, 0.090], rad: [0.033, 0.029, 0.024, 0.019], isThumb: false },
+          { name: 'Ngón Giữa',  x:  0.034, z: -0.354, rotY: -0.01, len: [0.178, 0.130, 0.096], rad: [0.035, 0.030, 0.025, 0.020], isThumb: false },
+          { name: 'Ngón Trỏ',   x:  0.108, z: -0.335, rotY: -0.06, len: [0.156, 0.114, 0.086], rad: [0.034, 0.029, 0.024, 0.019], isThumb: false },
+          { name: 'Ngón Cái',   x:  0.154, z: -0.138, rotY: -0.60, len: [0.135, 0.106],        rad: [0.040, 0.034, 0.027],        isThumb: true  }
+        ];
+
+        const fingerObjs = [];
+
+        fingerSpecs.forEach((spec, idx) => {
+          const root = new THREE.Group();
+          root.position.set(spec.x * mirror, 0.042, spec.z);
+          root.rotation.y = spec.rotY * mirror;
+          handGroup.add(root);
+
+          const mcp = new THREE.Mesh(new THREE.SphereGeometry(spec.rad[0] * 1.03, 10, 10), skinMat);
+          mcp.scale.set(1.0, 0.78, 1.0);
+          mcp.castShadow = true;
+          root.add(mcp);
+
+          let stump = null;
+          if (stumpMat && boneMat) {
+            stump = new THREE.Group();
+            const tissue = new THREE.Mesh(new THREE.CylinderGeometry(spec.rad[0] * 0.85, spec.rad[0] * 0.96, 0.062, 12), stumpMat);
+            tissue.rotation.x = Math.PI / 2;
+            tissue.position.set(0, -0.002, -0.030);
+            const boneCore = new THREE.Mesh(new THREE.CylinderGeometry(spec.rad[0] * 0.28, spec.rad[0] * 0.28, 0.012, 10), boneMat);
+            boneCore.rotation.x = Math.PI / 2;
+            boneCore.position.set(0, 0.0, -0.061);
+            stump.add(tissue, boneCore);
+            stump.visible = false;
+            root.add(stump);
+          }
+
+          const intactGroup = new THREE.Group();
+          root.add(intactGroup);
+
+          let parentNode = intactGroup;
+          spec.len.forEach((segLen, sIdx) => {
+            const rBase = spec.rad[sIdx];
+            const rTip = spec.rad[sIdx + 1];
+
+            const segGroup = new THREE.Group();
+            segGroup.rotation.x = -(fingerCurl * (sIdx === 0 ? 0.45 : (sIdx === 1 ? 0.75 : 0.55)));
+            parentNode.add(segGroup);
+
+            const phal = new THREE.Mesh(new THREE.CylinderGeometry(rTip, rBase, segLen, 12), skinMat);
+            phal.rotation.x = -Math.PI / 2;
+            phal.position.set(0, 0, -segLen * 0.5);
+            phal.castShadow = true;
+            phal.receiveShadow = true;
+            segGroup.add(phal);
+
+            const endNode = new THREE.Group();
+            endNode.position.set(0, 0, -segLen);
+            segGroup.add(endNode);
+
+            const isLast = (sIdx === spec.len.length - 1);
+            if (!isLast) {
+              const joint = new THREE.Mesh(new THREE.SphereGeometry(rTip * 1.01, 10, 10), creaseMat);
+              joint.scale.set(1.0, 0.88, 0.95);
+              endNode.add(joint);
+            } else {
+              const tip = new THREE.Mesh(new THREE.SphereGeometry(rTip, 10, 10), skinMat);
+              tip.scale.set(1.0, 0.84, 1.12);
+              endNode.add(tip);
+
+              if (!isGloved && nailMat) {
+                const nail = new THREE.Mesh(new THREE.CylinderGeometry(rTip * 0.86, rTip * 0.92, segLen * 0.52, 10, 1, false, -Math.PI * 0.35, Math.PI * 0.70), nailMat);
+                nail.rotation.x = -Math.PI / 2;
+                nail.position.set(0, rTip * 0.22, -segLen * 0.68);
+                segGroup.add(nail);
+              }
+            }
+
+            parentNode = endNode;
+          });
+
+          fingerObjs.push({
+            idx,
+            name: spec.name,
+            root,
+            intactGroup,
+            stump,
+            cutOffsetZ: -spec.len[0] * 0.48
+          });
+        });
+
+        return { handGroup, fingerObjs };
+      },
+
+      createClenchedFist(gloveMat) {
+        const fist = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.22), gloveMat);
+        base.position.set(0, 0.055, 0.06);
+        base.castShadow = true;
+        fist.add(base);
+        for (let i = 0; i < 4; i++) {
+          const kn = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.11, 8), gloveMat);
+          kn.position.set(-0.084 + i * 0.056, 0.055, 0.17);
+          kn.castShadow = true;
+          fist.add(kn);
+        }
+        const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.034, 0.16, 8), gloveMat);
+        thumb.rotation.x = Math.PI / 2;
+        thumb.rotation.z = 0.28;
+        thumb.position.set(-0.125, 0.045, 0.10);
+        thumb.castShadow = true;
+        fist.add(thumb);
+        return fist;
+      },
+
+      buildPlayerBodyAndAnatomicalHand() {
+        const jacketMat = new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.82, metalness: 0.08 });
+        const cuffShirtMat = new THREE.MeshStandardMaterial({ color: 0xc8c3ba, roughness: 0.78 });
+        const skinMat = new THREE.MeshStandardMaterial({ map: this.tex.skin, color: 0xffffff, roughness: 0.72, metalness: 0.02 });
+        const creaseMat = new THREE.MeshStandardMaterial({ map: this.tex.skin, color: 0xdcb9a4, roughness: 0.78, metalness: 0.02 });
+        const nailMat = new THREE.MeshStandardMaterial({ color: 0xe6cfc0, roughness: 0.24, metalness: 0.06 });
+        const stumpMat = new THREE.MeshStandardMaterial({ color: 0x4f0509, roughness: 0.22, metalness: 0.12 });
+        const boneMat = new THREE.MeshStandardMaterial({ color: 0xe8dfd3, roughness: 0.45 });
+        const rustIronMat = new THREE.MeshStandardMaterial({ color: 0x382823, metalness: 0.76, roughness: 0.56 });
+
+        this.choppingBlock = new THREE.Mesh(
+          new THREE.BoxGeometry(1.48, 0.18, 1.14),
+          new THREE.MeshStandardMaterial({ map: this.tex.tableWood, color: 0x4d2d1e, roughness: 0.84 })
+        );
+        this.choppingBlock.position.set(-1.32, 0.09, 0.88);
+        this.choppingBlock.castShadow = true;
+        this.choppingBlock.receiveShadow = true;
+        this.scene.add(this.choppingBlock);
+
+        this.playerBodyGroup = new THREE.Group();
+        this.scene.add(this.playerBodyGroup);
+
+        const playerTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.54, 1.45, 16), jacketMat);
+        playerTorso.scale.set(1.25, 1, 0.62);
+        playerTorso.position.set(0.0, -0.58, 2.78);
+        this.playerBodyGroup.add(playerTorso);
+
+        const pShoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), jacketMat);
+        pShoulderL.position.set(-0.78, 0.02, 2.58);
+        const pShoulderR = pShoulderL.clone(); pShoulderR.position.x = 0.78;
+        this.playerBodyGroup.add(pShoulderL, pShoulderR);
+
+        const bareWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.092, 0.34, 14), skinMat);
+        bareWrist.rotation.x = Math.PI / 2;
+        bareWrist.scale.set(1.12, 1.0, 0.64);
+        bareWrist.position.set(-1.32, 0.222, 1.24);
+        bareWrist.castShadow = true;
+        this.playerBodyGroup.add(bareWrist);
+
+        const leftShirtCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.114, 0.16, 14), cuffShirtMat);
+        leftShirtCuff.rotation.x = Math.PI / 2;
+        leftShirtCuff.scale.set(1.08, 1.0, 0.78);
+        leftShirtCuff.position.set(-1.30, 0.222, 1.44);
+        this.playerBodyGroup.add(leftShirtCuff);
+
+        const pCuffBack = new THREE.Vector3(-1.30, 0.222, 1.48);
+        const pElbowL = new THREE.Vector3(-1.05, 0.15, 2.18);
+        const leftForearm = this.createLimbSegment(pElbowL, pCuffBack, 0.155, 0.125, jacketMat, 14);
+        this.playerBodyGroup.add(leftForearm);
+
+        const shackleArch = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.022, 10, 22, Math.PI * 1.12), rustIronMat);
+        shackleArch.position.set(-1.32, 0.195, 1.24);
+        shackleArch.rotation.z = -0.14;
+        shackleArch.castShadow = true;
+        this.playerBodyGroup.add(shackleArch);
+
+        const boltL = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.04, 8), rustIronMat);
+        boltL.position.set(-1.44, 0.188, 1.24);
+        const boltR = boltL.clone(); boltR.position.x = -1.20;
+        this.playerBodyGroup.add(boltL, boltR);
+
+        const built = this.createAnatomicalHand({
+          isLeft: true,
+          isGloved: false,
+          fingerCurl: 0.04,
+          skinMat,
+          creaseMat,
+          nailMat,
+          stumpMat,
+          boneMat
+        });
+        this.leftHandGroup = built.handGroup;
+        this.leftHandGroup.position.set(-1.32, 0.182, 1.11);
+        this.scene.add(this.leftHandGroup);
+        this.fingerObjs = built.fingerObjs;
+
+        this.incisionGuide = new THREE.Mesh(
+          new THREE.BoxGeometry(0.075, 0.005, 0.011),
+          new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.88 })
+        );
+        this.incisionGuide.visible = false;
+        this.scene.add(this.incisionGuide);
+      },
+
+      buildRightHandAndCleaver() {
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0xb8c0cc, metalness: 0.88, roughness: 0.24 });
+        const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.95, roughness: 0.12 });
+        const woodHandleMat = new THREE.MeshStandardMaterial({ color: 0x5c3018, roughness: 0.78 });
+        const rivetMat = new THREE.MeshStandardMaterial({ color: 0xd4a359, metalness: 0.85, roughness: 0.3 });
+        const skinMat = new THREE.MeshStandardMaterial({ map: this.tex.skin, color: 0xffffff, roughness: 0.72, metalness: 0.02 });
+        const cuffMat = new THREE.MeshStandardMaterial({ color: 0xc8c3ba, roughness: 0.78 });
+        const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.82 });
+
+        const makeCleaverMesh = () => {
+          const g = new THREE.Group();
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.022), bladeMat);
+          blade.castShadow = true;
+          g.add(blade);
+
+          const edge = new THREE.Mesh(new THREE.BoxGeometry(0.462, 0.028, 0.012), edgeMat);
+          edge.position.set(0, -0.11, 0);
+          g.add(edge);
+
+          const hole = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.018, 0.018, 0.026, 10),
+            new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.9 })
+          );
+          hole.rotation.x = Math.PI / 2;
+          hole.position.set(-0.17, 0.06, 0);
+          g.add(hole);
+
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.30, 10), woodHandleMat);
+          handle.rotation.z = Math.PI / 2;
+          handle.position.set(0.37, 0.055, 0);
+          handle.castShadow = true;
+          g.add(handle);
+
+          for (const rx of [0.31, 0.42]) {
+            const riv = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.082, 8), rivetMat);
+            riv.rotation.x = Math.PI / 2;
+            riv.position.set(rx, 0.055, 0);
+            g.add(riv);
+          }
+          return g;
+        };
+
+        this.cleaverRestingGroup = new THREE.Group();
+        const restCleaver = makeCleaverMesh();
+        restCleaver.rotation.x = Math.PI / 2;
+        restCleaver.rotation.z = -Math.PI / 2 + 0.14;
+        this.cleaverRestingGroup.add(restCleaver);
+        this.cleaverRestingGroup.position.set(-0.82, 0.20, 0.78);
+        this.scene.add(this.cleaverRestingGroup);
+
+        this.rightHandCleaverGroup = new THREE.Group();
+        const heldCleaver = makeCleaverMesh();
+        this.rightHandCleaverGroup.add(heldCleaver);
+
+        const gripPalm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.13), skinMat);
+        gripPalm.position.set(0.36, 0.06, 0.015);
+        gripPalm.castShadow = true;
+        this.rightHandCleaverGroup.add(gripPalm);
+
+        for (let i = 0; i < 4; i++) {
+          const curlFinger = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.021, 0.11, 8), skinMat);
+          curlFinger.rotation.x = Math.PI / 2;
+          curlFinger.position.set(0.30 + i * 0.04, 0.035, -0.02);
+          curlFinger.castShadow = true;
+          this.rightHandCleaverGroup.add(curlFinger);
+        }
+
+        const rightWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.070, 0.16, 10), skinMat);
+        rightWrist.rotation.z = Math.PI / 2;
+        rightWrist.position.set(0.50, 0.06, 0.02);
+        this.rightHandCleaverGroup.add(rightWrist);
+
+        const rightCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.084, 0.10, 10), cuffMat);
+        rightCuff.rotation.z = Math.PI / 2;
+        rightCuff.position.set(0.60, 0.06, 0.02);
+        this.rightHandCleaverGroup.add(rightCuff);
+
+        const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.75, 12), sleeveMat);
+        rightSleeve.rotation.z = Math.PI / 2 - 0.12;
+        rightSleeve.position.set(0.98, 0.09, 0.08);
+        rightSleeve.castShadow = true;
+        this.rightHandCleaverGroup.add(rightSleeve);
+
+        this.rightHandCleaverGroup.visible = false;
+        this.scene.add(this.rightHandCleaverGroup);
+      },
+
+      buildRebuiltKillerBoss() {
+        this.bossRoot = new THREE.Group();
+        this.bossRoot.position.set(0, 0.0, -2.35);
+        this.scene.add(this.bossRoot);
+
+        this.bossUpperBody = new THREE.Group();
+        this.bossRoot.add(this.bossUpperBody);
+
+        const suitMat = new THREE.MeshStandardMaterial({ map: this.tex.suitFabric, color: 0x16181e, roughness: 0.68, metalness: 0.14 });
+        const lapelMat = new THREE.MeshStandardMaterial({ color: 0x090a0e, roughness: 0.28, metalness: 0.28 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: 0xebe8e1, roughness: 0.62 });
+        const crimsonSilkMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.34, metalness: 0.18 });
+        const gloveMat = new THREE.MeshStandardMaterial({ color: 0x18181d, roughness: 0.38, metalness: 0.22 });
+        const skinNeckMat = new THREE.MeshStandardMaterial({ color: 0x262022, roughness: 0.78 });
+        const stumpMat = new THREE.MeshStandardMaterial({ color: 0x5c060a, roughness: 0.22, metalness: 0.12 });
+        const boneMat = new THREE.MeshStandardMaterial({ color: 0xe8dfd3, roughness: 0.45 });
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.50, 1.52, 16), suitMat);
+        torso.scale.set(1.16, 1.0, 0.62);
+        torso.position.set(0, 0.77, 0);
+        torso.castShadow = true; torso.receiveShadow = true;
+        this.bossUpperBody.add(torso);
+
+        const shL = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), suitMat);
+        shL.scale.set(1.12, 0.78, 0.92); shL.position.set(-0.74, 1.40, 0.02); shL.castShadow = true;
+        const shR = shL.clone(); shR.position.x = 0.74;
+        this.bossUpperBody.add(shL, shR);
+
+        const shirtV = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.88, 3), shirtMat);
+        shirtV.rotation.set(Math.PI, Math.PI / 6, 0);
+        shirtV.position.set(0, 1.16, 0.36);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.18, 14), shirtMat);
+        collar.position.set(0, 1.56, 0.06);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.28, 12), skinNeckMat);
+        neck.position.set(0, 1.70, 0.06);
+        this.bossUpperBody.add(shirtV, collar, neck);
+
+        const lapelGeo = new THREE.BoxGeometry(0.16, 0.92, 0.07);
+        const lapL = new THREE.Mesh(lapelGeo, lapelMat); lapL.position.set(-0.23, 1.18, 0.39); lapL.rotation.z = 0.24;
+        const lapR = new THREE.Mesh(lapelGeo, lapelMat); lapR.position.set(0.23, 1.18, 0.39); lapR.rotation.z = -0.24;
+        this.bossUpperBody.add(lapL, lapR);
+
+        const pocketSq = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.08, 0.04), crimsonSilkMat);
+        pocketSq.position.set(0.40, 1.14, 0.38); pocketSq.rotation.z = 0.14;
+        this.bossUpperBody.add(pocketSq);
+
+        this.bossBowtieGroup = new THREE.Group();
+        this.bossBowtieGroup.position.set(0, 1.46, 0.38);
+        const bowL = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.22, 4), crimsonSilkMat);
+        bowL.rotation.z = -Math.PI / 2; bowL.position.x = -0.10;
+        const bowR = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.22, 4), crimsonSilkMat);
+        bowR.rotation.z = Math.PI / 2; bowR.position.x = 0.10;
+        const bowKnot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), crimsonSilkMat);
+        this.bossBowtieGroup.add(bowL, bowR, bowKnot);
+        this.bossUpperBody.add(this.bossBowtieGroup);
+
+        this.bossTieMesh = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.64, 0.05), crimsonSilkMat);
+        this.bossTieMesh.position.set(0, 1.14, 0.41); this.bossTieMesh.visible = false;
+        this.bossUpperBody.add(this.bossTieMesh);
+
+        const bossWagerPad = new THREE.Mesh(
+          new THREE.BoxGeometry(0.76, 0.04, 0.86),
+          new THREE.MeshStandardMaterial({ map: this.tex.tableWood, color: 0x3b2016, roughness: 0.86 })
+        );
+        bossWagerPad.position.set(-1.10, 0.02, 1.38);
+        bossWagerPad.receiveShadow = true;
+        bossWagerPad.castShadow = true;
+        this.bossRoot.add(bossWagerPad);
+
+        const buildBossArm = (side) => {
+          const isWagerHand = (side < 0);
+          const pShoulder = new THREE.Vector3(side * 0.74, 1.38, 0.04);
+          const pElbow    = new THREE.Vector3(side * 1.14, 0.58, 0.42);
+          const pWrist    = new THREE.Vector3(side * 1.10, isWagerHand ? 0.092 : 0.074, 1.10);
+
+          const upper = this.createLimbSegment(pShoulder, pElbow, 0.175, 0.140, suitMat, 12);
+          this.bossRoot.add(upper);
+
+          const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.140, 12, 12), suitMat);
+          elbow.position.copy(pElbow);
+          elbow.castShadow = true;
+          this.bossRoot.add(elbow);
+
+          const pSleeveEnd = pElbow.clone().lerp(pWrist, 0.86);
+          const forearm = this.createLimbSegment(pElbow, pSleeveEnd, 0.138, 0.105, suitMat, 12);
+          this.bossRoot.add(forearm);
+
+          const cuff = this.createLimbSegment(pSleeveEnd, pWrist, 0.096, 0.088, shirtMat, 12);
+          this.bossRoot.add(cuff);
+
+          if (isWagerHand) {
+            const builtBossHand = this.createAnatomicalHand({
+              isLeft: false,
+              isGloved: true,
+              fingerCurl: 0.025,
+              skinMat: gloveMat,
+              creaseMat: gloveMat,
+              stumpMat,
+              boneMat
+            });
+            const handGroup = builtBossHand.handGroup;
+            handGroup.scale.set(0.92, 0.92, 0.92);
+            handGroup.rotation.y = Math.PI;
+            handGroup.position.set(side * 1.10, 0.044, 1.12);
+            this.bossRoot.add(handGroup);
+            return { handGroup, fingerObjs: builtBossHand.fingerObjs };
+          } else {
+            const fistGroup = this.createClenchedFist(gloveMat);
+            fistGroup.position.set(side * 1.10, 0.005, 1.12);
+            this.bossRoot.add(fistGroup);
+            return { handGroup: fistGroup, fingerObjs: [] };
+          }
+        };
+
+        const armL = buildBossArm(-1);
+        const armR = buildBossArm(1);
+        this.bossLeftHand = armL.handGroup;
+        this.bossRightHand = armR.handGroup;
+        this.bossWagerFingerObjs = armL.fingerObjs;
+
+        this.bossHead = new THREE.Group();
+        this.bossHead.position.set(0, 2.04, 0.14);
+        this.bossUpperBody.add(this.bossHead);
+
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.40, 16, 16), new THREE.MeshStandardMaterial({ color: 0x0a0a0d, roughness: 0.76 }));
+        skull.scale.set(0.92, 1.08, 0.96); skull.position.set(0, 0.05, -0.05);
+        this.bossHead.add(skull);
+
+        this.bossMaskMat = new THREE.MeshStandardMaterial({ map: this.tex.maskSaw, roughness: 0.30, metalness: 0.14 });
+        this.bossMaskMesh = new THREE.Mesh(new THREE.SphereGeometry(0.415, 24, 22), this.bossMaskMat);
+        this.bossMaskMesh.scale.set(0.86, 1.14, 0.88);
+        this.bossMaskMesh.rotation.y = -Math.PI / 2;
+        this.bossMaskMesh.castShadow = true;
+        this.bossHead.add(this.bossMaskMesh);
+
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        const pL = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), pupilMat); pL.position.set(-0.135, 0.035, 0.355);
+        const pR = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), pupilMat); pR.position.set(0.135, 0.035, 0.355);
+        this.bossHead.add(pL, pR);
+        this.bossEyes = [pL, pR];
+
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.365, 0.014, 8, 24), gloveMat);
+        band.rotation.x = Math.PI / 2; band.position.set(0, 0.32, 0.0);
+        this.bossHead.add(band);
+
+        this.bossForeheadMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.48, 0.022),
+          new THREE.MeshStandardMaterial({ map: this.tex.cardBack, roughness: 0.32 })
+        );
+        this.bossForeheadMesh.position.set(0, 0.40, 0.35);
+        this.bossForeheadMesh.rotation.x = -0.16;
+        this.bossForeheadMesh.userData = { cardRole: 'bossForehead', baseY: 0.40, baseRotX: -0.16, baseRotY: 0 };
+        this.bossHead.add(this.bossForeheadMesh);
+
+        this.hoverableCards = [this.witnessCardMesh, this.playerHandMesh, this.bossForeheadMesh];
+      },
+
+      syncBossFingers3D(remainingCount, triggerBlood = false) {
+        if (!this.ready || !this.bossWagerFingerObjs.length) return;
+        const clamped = Math.max(0, Math.min(5, remainingCount));
+        const keepOrder = [3, 2, 4, 1, 0];
+        const intactSet = new Set(keepOrder.slice(0, clamped));
+
+        this.bossWagerFingerObjs.forEach(f => {
+          const wasIntact = f.intactGroup.visible;
+          const shouldBeIntact = intactSet.has(f.idx);
+          f.intactGroup.visible = shouldBeIntact;
+          if (f.stump) f.stump.visible = !shouldBeIntact;
+
+          if (triggerBlood && wasIntact && !shouldBeIntact) {
+            const cutWorld = new THREE.Vector3(0, 0.02, f.cutOffsetZ);
+            f.root.localToWorld(cutWorld);
+            this.spawnBloodFountain(cutWorld);
+            this.shakePower = Math.max(this.shakePower, 0.11);
+            this.redFlashTimer = Math.max(this.redFlashTimer, 0.55);
+          }
+        });
+        this.bossIntactFingerCount = clamped;
+      },
+
+      setKillerMask(styleId) {
+        if (!this.ready || !this.bossMaskMat) return;
+        if (styleId === 'saw') {
+          this.bossMaskMat.map = this.tex.maskSaw; this.bossMaskMat.roughness = 0.30; this.bossMaskMat.metalness = 0.12;
+          this.bossMaskMesh.geometry.dispose(); this.bossMaskMesh.geometry = new THREE.SphereGeometry(0.415, 24, 22);
+          this.bossBowtieGroup.visible = true; this.bossTieMesh.visible = false;
+          this.bossEyes.forEach(e => e.material.color.setHex(0xef4444));
+        } else if (styleId === 'blank') {
+          this.bossMaskMat.map = this.tex.maskBlank; this.bossMaskMat.roughness = 0.24; this.bossMaskMat.metalness = 0.08;
+          this.bossMaskMesh.geometry.dispose(); this.bossMaskMesh.geometry = new THREE.SphereGeometry(0.415, 24, 22);
+          this.bossBowtieGroup.visible = false; this.bossTieMesh.visible = true;
+          this.bossEyes.forEach(e => e.material.color.setHex(0xe2e8f0));
+        } else {
+          this.bossMaskMat.map = this.tex.maskJudge; this.bossMaskMat.roughness = 0.26; this.bossMaskMat.metalness = 0.82;
+          this.bossMaskMesh.geometry.dispose(); this.bossMaskMesh.geometry = new THREE.OctahedronGeometry(0.435, 1);
+          this.bossBowtieGroup.visible = false; this.bossTieMesh.visible = true;
+          this.bossEyes.forEach(e => e.material.color.setHex(0x67e8f9));
+        }
+        this.bossMaskMat.needsUpdate = true;
+      },
+
+      syncTableCards(witness, playerHand, bossForehead, bossHand, revealBossHand) {
+        if (!this.ready) return;
+        const swapTex = (mesh, card, tag) => {
+          if (!mesh) return;
+          if (mesh.material.map && mesh.material.map !== this.tex.cardBack) mesh.material.map.dispose();
+          mesh.material.map = card ? this.makeCardTexture(card, tag) : this.tex.cardBack;
+          mesh.material.needsUpdate = true;
+        };
+        swapTex(this.witnessCardMesh, witness, 'NHÂN CHỨNG');
+        swapTex(this.playerHandMesh, playerHand, 'TAY BẠN');
+        swapTex(this.bossForeheadMesh, bossForehead, 'TRÁN');
+        swapTex(this.bossHandMesh, revealBossHand ? bossHand : null, 'TAY ĐỊCH');
+      },
+
+      resetAllFingersAndBlood() {
+        this.intactFingers = [true, true, true, true, true];
+        this.fingerObjs.forEach(f => {
+          f.intactGroup.visible = true;
+          f.stump.visible = false;
+        });
+        for (const d of this.bloodDecals) this.scene.remove(d);
+        this.bloodDecals = [];
+        for (const s of this.severedFingers) this.scene.remove(s.mesh);
+        this.severedFingers = [];
+        this.dutchAngleTarget = 0;
+        if (this.scene && this.scene.fog) this.scene.fog.density = 0.088;
+      },
+
+      /* =====================================================================
+         SELF-HARM FINGER CHOPPING RITUAL
+         ===================================================================== */
+      startChopRitual(count, isTestMode, onComplete) {
+        const intactCount = this.intactFingers.filter(Boolean).length;
+        const actualCount = Math.min(count, intactCount);
+        if (actualCount <= 0) {
+          if (onComplete) onComplete();
+          return;
+        }
+
+        this.ritual.active = true;
+        this.ritual.stage = 'GRAB_KNIFE';
+        this.ritual.chopsTotal = actualCount;
+        this.ritual.chopsRemaining = actualCount;
+        this.ritual.isTestMode = Boolean(isTestMode);
+        this.ritual.onComplete = onComplete;
+        this.ritual.hoveredFingerIdx = -1;
+
+        this.setCameraView('hand');
+        HorrorAudio.playHeartbeat();
+
+        document.getElementById('horror-canvas').classList.add('ritual-cursor');
+        document.getElementById('bottom-dock').classList.add('ritual-hidden');
+        document.getElementById('ritual-banner').classList.remove('hidden');
+        this.updateRitualBanner();
+      },
+
+      updateRitualBanner() {
+        const done = this.ritual.chopsTotal - this.ritual.chopsRemaining + 1;
+        const badge = document.getElementById('ritual-step-badge');
+        const inst = document.getElementById('ritual-instruction');
+        badge.textContent = `🔪 NGHI THỨC TRẢ GIÁ — CHẶT NGÓN ${Math.min(done, this.ritual.chopsTotal)}/${this.ritual.chopsTotal}`;
+        if (this.ritual.stage === 'GRAB_KNIFE') {
+          inst.textContent = 'Bấm vào con dao phay bên phải (hoặc bấm bất kỳ trên bàn) để cầm dao lên!';
+        } else if (this.ritual.stage === 'AIM_CHOP') {
+          inst.textContent = 'Di chuột đưa lưỡi dao lên 1 ngón tay còn nguyên và BẤM MẠNH để chặt!';
+        } else {
+          inst.textContent = 'KHỰC!!...';
+        }
+      },
+
+      handleRitualClick() {
+        if (!this.ritual.active) return;
+
+        if (this.ritual.stage === 'GRAB_KNIFE') {
+          this.ritual.stage = 'AIM_CHOP';
+          this.cleaverRestingGroup.visible = false;
+          this.rightHandCleaverGroup.visible = true;
+          this.ritual.currentPos.set(-0.72, 0.68, 0.85);
+          HorrorAudio.playKnifeGrab();
+          this.updateRitualBanner();
+          return;
+        }
+
+        if (this.ritual.stage === 'AIM_CHOP' && this.ritual.hoveredFingerIdx !== -1) {
+          this.executeChopOnFinger(this.ritual.hoveredFingerIdx);
+        }
+      },
+
+      executeChopOnFinger(fingerIdx) {
+        this.ritual.stage = 'CHOPPING';
+        this.ritual.chopAnimT = 0.001;
+        this.incisionGuide.visible = false;
+        this.updateRitualBanner();
+
+        const fObj = this.fingerObjs[fingerIdx];
+        this.intactFingers[fingerIdx] = false;
+        fObj.intactGroup.visible = false;
+        fObj.stump.visible = true;
+
+        const cutWorld = new THREE.Vector3(0, 0.02, fObj.cutOffsetZ);
+        fObj.root.localToWorld(cutWorld);
+
+        HorrorAudio.playVisceralChop();
+        this.shakePower = 0.18;
+        this.blackoutTimer = 0.45;
+        this.redFlashTimer = 0.85;
+        const vig = document.getElementById('dread-vignette');
+        vig.classList.remove('pulsing'); void vig.offsetWidth; vig.classList.add('pulsing');
+
+        this.spawnBloodFountain(cutWorld);
+        this.spawnPermanentBloodDecals(cutWorld);
+        this.spawnSeveredFinger(cutWorld, fObj.root.rotation.y);
+
+        const lost = this.intactFingers.filter(v => !v).length;
+        this.dutchAngleTarget = lost * 0.015;
+        if (this.scene.fog) this.scene.fog.density = 0.088 + lost * 0.012;
+
+        setTimeout(() => {
+          this.ritual.chopsRemaining -= 1;
+          if (this.ritual.chopsRemaining > 0 && this.intactFingers.some(Boolean)) {
+            this.ritual.stage = 'AIM_CHOP';
+            this.updateRitualBanner();
+          } else {
+            this.finishChopRitual();
+          }
+        }, 720);
+      },
+
+      finishChopRitual() {
+        this.ritual.active = false;
+        this.ritual.stage = 'IDLE';
+        this.rightHandCleaverGroup.visible = false;
+        this.cleaverRestingGroup.visible = true;
+        this.incisionGuide.visible = false;
+
+        document.getElementById('horror-canvas').classList.remove('ritual-cursor');
+        document.getElementById('bottom-dock').classList.remove('ritual-hidden');
+        document.getElementById('ritual-banner').classList.add('hidden');
+        this.setCameraView('boss');
+
+        const cb = this.ritual.onComplete;
+        this.ritual.onComplete = null;
+        if (cb) cb();
+      },
+
+      spawnBloodFountain(origin) {
+        const dropGeo = new THREE.SphereGeometry(0.016, 6, 6);
+        const bloodMat = new THREE.MeshStandardMaterial({ color: 0x7a050b, roughness: 0.10, metalness: 0.12 });
+        for (let i = 0; i < 46; i++) {
+          const m = new THREE.Mesh(dropGeo, bloodMat);
+          const sc = 0.55 + Math.random() * 1.15;
+          m.scale.set(sc, sc * 1.45, sc);
+          m.position.copy(origin);
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 0.55 + Math.random() * 1.65;
+          const vel = new THREE.Vector3(
+            Math.cos(angle) * speed * 0.65,
+            1.1 + Math.random() * 2.1,
+            Math.sin(angle) * speed * 0.65
+          );
+          this.scene.add(m);
+          this.bloodParticles.push({ mesh: m, vel, life: 1.4 + Math.random() * 0.8 });
+        }
+      },
+
+      makeOrganicBloodPuddle(radius, lobes = 7) {
+        const s = new THREE.Shape();
+        const pts = [];
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          const r = radius * (0.62 + Math.random() * 0.55);
+          pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
+        }
+        s.moveTo((pts[lobes - 1].x + pts[0].x) * 0.5, (pts[lobes - 1].y + pts[0].y) * 0.5);
+        for (let i = 0; i < lobes; i++) {
+          const cur = pts[i];
+          const next = pts[(i + 1) % lobes];
+          s.quadraticCurveTo(cur.x, cur.y, (cur.x + next.x) * 0.5, (cur.y + next.y) * 0.5);
+        }
+        s.closePath();
+        return new THREE.ShapeGeometry(s, 8);
+      },
+
+      spawnPermanentBloodDecals(origin) {
+        const puddleMat = new THREE.MeshStandardMaterial({
+          color: 0x660409, roughness: 0.10, metalness: 0.14, transparent: true, opacity: 0.94
+        });
+        const darkCoreMat = new THREE.MeshStandardMaterial({
+          color: 0x420205, roughness: 0.08, metalness: 0.16, transparent: true, opacity: 0.96
+        });
+        for (let i = 0; i < 4; i++) {
+          const r = 0.065 + Math.random() * 0.095;
+          const blob = new THREE.Mesh(this.makeOrganicBloodPuddle(r, 7 + (i % 3)), i === 0 ? darkCoreMat : puddleMat);
+          blob.rotation.x = -Math.PI / 2;
+          blob.position.set(
+            origin.x + (Math.random() - 0.5) * 0.26,
+            0.184 + this.bloodDecals.length * 0.0004,
+            origin.z + (Math.random() - 0.5) * 0.28
+          );
+          this.scene.add(blob);
+          this.bloodDecals.push(blob);
+        }
+        for (let i = 0; i < 4; i++) {
+          const r = 0.022 + Math.random() * 0.042;
+          const splat = new THREE.Mesh(this.makeOrganicBloodPuddle(r, 6), puddleMat);
+          splat.rotation.x = -Math.PI / 2;
+          splat.position.set(
+            origin.x + 0.55 + Math.random() * 1.05,
+            0.004 + this.bloodDecals.length * 0.0004,
+            origin.z - 0.35 + (Math.random() - 0.5) * 0.7
+          );
+          this.scene.add(splat);
+          this.bloodDecals.push(splat);
+        }
+      },
+
+      spawnSeveredFinger(origin, rotY) {
+        const skinMat = new THREE.MeshStandardMaterial({ map: this.tex.skin, color: 0xffffff, roughness: 0.72 });
+        const stumpMat = new THREE.MeshStandardMaterial({ color: 0x4f0509, roughness: 0.2 });
+        const grp = new THREE.Group();
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.034, 0.25, 10), skinMat);
+        shaft.rotation.x = Math.PI / 2;
+        const cutEnd = new THREE.Mesh(new THREE.CircleGeometry(0.033, 10), stumpMat);
+        cutEnd.position.set(0, 0, 0.126);
+        grp.add(shaft, cutEnd);
+        grp.rotation.y = rotY;
+        grp.position.copy(origin);
+        this.scene.add(grp);
+        this.severedFingers.push({
+          mesh: grp,
+          vel: new THREE.Vector3((Math.random() - 0.6) * 0.9, 0.95 + Math.random() * 0.5, -0.75 - Math.random() * 0.5),
+          spin: new THREE.Vector3(6, 8, 5)
+        });
+      },
+
+      setCameraView(mode) {
+        this.viewMode = mode;
+        const bBoss = document.getElementById('view-boss');
+        const bHand = document.getElementById('view-hand');
+        if (bBoss && bHand) {
+          bBoss.className = mode === 'boss'
+            ? 'px-2.5 py-1 rounded-md bg-red-900/90 text-white transition'
+            : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
+          bHand.className = mode === 'hand'
+            ? 'px-2.5 py-1 rounded-md bg-red-900/90 text-white transition'
+            : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
+        }
+        if (mode === 'hand') {
+          this.camTarget = { yaw: -0.18, pitch: 0.62, dist: 2.35, lookY: 0.16, lookZ: 0.72 };
+        } else {
+          this.camTarget = { yaw: 0, pitch: 0.16, dist: 4.05, lookY: 1.24, lookZ: -1.15 };
+        }
+      },
+
+      buildDust() {
+        const count = 110;
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 7.5;
+          pos[i * 3 + 1] = 0.1 + Math.random() * 4.5;
+          pos[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        this.dustPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffd28a, size: 0.028, transparent: true, opacity: 0.36 }));
+        this.scene.add(this.dustPoints);
+      },
+
+      setQuality(mode) {
+        if (!this.ready) return;
+        this.quality = mode;
+        const canvas = document.getElementById('horror-canvas');
+        const overlay = document.getElementById('crt-overlay');
+        if (mode === 'ps1') {
+          canvas.classList.add('mode-ps1'); overlay.className = 'overlay-crt';
+          this.renderer.setPixelRatio(1);
+          const aspect = window.innerWidth / window.innerHeight;
+          const rw = 640, rh = Math.max(280, Math.round(rw / aspect));
+          this.renderer.setSize(rw, rh, false);
+          this.camera.aspect = rw / rh; this.camera.updateProjectionMatrix();
+        } else {
+          canvas.classList.remove('mode-ps1'); overlay.className = 'overlay-hd';
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+          this.camera.aspect = window.innerWidth / window.innerHeight; this.camera.updateProjectionMatrix();
+        }
+      },
+
+      triggerFlicker(dur = 0.7) { this.deskFlickerTimer = Math.max(this.deskFlickerTimer, dur); HorrorAudio.playFlicker(); },
+      triggerStare(dur = 2.2) { this.stareTimer = Math.max(this.stareTimer, dur); },
+      triggerRaiseCue() { this.shakePower = Math.max(this.shakePower, 0.07); this.redFlashTimer = Math.max(this.redFlashTimer, 0.65); HorrorAudio.playHeartbeat(); },
+
+      bindControls() {
+        const canvas = document.getElementById('horror-canvas');
+        window.addEventListener('resize', () => { if (this.ready) this.setQuality(this.quality); });
+
+        canvas.addEventListener('mousedown', (e) => {
+          HorrorAudio.ensureContext();
+          if (this.ritual.active) {
+            this.handleRitualClick();
+            return;
+          }
+          this.isDragging = true;
+          this.dragStart = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => { this.isDragging = false; });
+
+        window.addEventListener('mousemove', (e) => {
+          this.pointer.x = THREE.MathUtils.clamp((e.clientX / window.innerWidth) * 2 - 1, -1, 1);
+          this.pointer.y = THREE.MathUtils.clamp((e.clientY / window.innerHeight) * 2 - 1, -1, 1);
+          this.mouseNDC.set(this.pointer.x, -this.pointer.y);
+
+          if (this.isDragging && !this.ritual.active) {
+            const dx = e.clientX - this.dragStart.x, dy = e.clientY - this.dragStart.y;
+            this.dragStart = { x: e.clientX, y: e.clientY };
+            this.camTarget.yaw = THREE.MathUtils.clamp(this.camTarget.yaw - dx * 0.005, -0.78, 0.78);
+            this.camTarget.pitch = THREE.MathUtils.clamp(this.camTarget.pitch + dy * 0.004, 0.08, 0.72);
+          }
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+          if (this.ritual.active) return;
+          if (e.deltaY > 20) this.setCameraView('hand');
+          else if (e.deltaY < -20) this.setCameraView('boss');
+        }, { passive: true });
+
+        canvas.addEventListener('touchstart', (e) => {
+          HorrorAudio.ensureContext();
+          if (this.ritual.active && e.touches.length === 1) {
+            const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
+            this.mouseNDC.set((tx / window.innerWidth) * 2 - 1, -(ty / window.innerHeight) * 2 + 1);
+            this.updateRitualAim();
+            this.handleRitualClick();
+            return;
+          }
+          if (e.touches.length === 1) { this.isDragging = true; this.dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+          if (this.isDragging && !this.ritual.active && e.touches.length === 1) {
+            const dx = e.touches[0].clientX - this.dragStart.x, dy = e.touches[0].clientY - this.dragStart.y;
+            this.dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            this.camTarget.yaw = THREE.MathUtils.clamp(this.camTarget.yaw - dx * 0.006, -0.78, 0.78);
+            this.camTarget.pitch = THREE.MathUtils.clamp(this.camTarget.pitch + dy * 0.005, 0.08, 0.72);
+          }
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => { this.isDragging = false; });
+      },
+
+      updateRitualAim() {
+        if (!this.ritual.active || this.ritual.stage !== 'AIM_CHOP') return;
+        this.raycaster.setFromCamera(this.mouseNDC, this.camera);
+        const hit = new THREE.Vector3();
+        if (this.raycaster.ray.intersectPlane(this.chopPlane, hit)) {
+          hit.x = THREE.MathUtils.clamp(hit.x, -1.78, -0.72);
+          hit.z = THREE.MathUtils.clamp(hit.z, 0.35, 1.25);
+          this.ritual.targetPos.set(hit.x, 0.56, hit.z);
+
+          let bestIdx = -1, bestDist = 0.088;
+          const tmp = new THREE.Vector3();
+          for (const f of this.fingerObjs) {
+            if (!this.intactFingers[f.idx]) continue;
+            tmp.set(0, 0.02, f.cutOffsetZ);
+            f.root.localToWorld(tmp);
+            const d = Math.hypot(hit.x - tmp.x, hit.z - tmp.z);
+            if (d < bestDist) { bestDist = d; bestIdx = f.idx; }
+          }
+          this.ritual.hoveredFingerIdx = bestIdx;
+          if (bestIdx !== -1) {
+            const f = this.fingerObjs[bestIdx];
+            tmp.set(0, 0.042, f.cutOffsetZ);
+            f.root.localToWorld(tmp);
+            this.incisionGuide.position.copy(tmp);
+            this.incisionGuide.rotation.y = f.root.rotation.y;
+            this.incisionGuide.visible = true;
+          } else {
+            this.incisionGuide.visible = false;
+          }
+        }
+      },
+
+      updateCardHover(dt) {
+        const tip = document.getElementById('card-hover-tooltip');
+        if (this.ritual.active || !document.getElementById('modal-overlay').classList.contains('hidden')) {
+          this.hoveredCard = null;
+          if (tip) tip.classList.add('hidden');
+          return;
+        }
+        this.raycaster.setFromCamera(this.mouseNDC, this.camera);
+        const hits = this.raycaster.intersectObjects(this.hoverableCards, false);
+        this.hoveredCard = hits.length > 0 ? hits[0].object : null;
+
+        for (const c of this.hoverableCards) {
+          const isHov = (c === this.hoveredCard);
+          const u = c.userData;
+          if (u.cardRole === 'bossForehead') continue;
+          const targetY = isHov ? u.baseY + 0.24 : u.baseY;
+          const targetRotX = isHov ? 0.56 : u.baseRotX;
+          c.position.y += (targetY - c.position.y) * Math.min(1, dt * 10);
+          c.rotation.x += (targetRotX - c.rotation.x) * Math.min(1, dt * 10);
+        }
+
+        if (this.hoveredCard && G.witness) {
+          const role = this.hoveredCard.userData.cardRole;
+          const slotEl = document.getElementById('tooltip-slot');
+          const cardEl = document.getElementById('tooltip-card');
+          if (role === 'witness') { slotEl.textContent = 'NHÂN CHỨNG (GIỮA BÀN)'; cardEl.textContent = `${G.witness.short} — ${G.witness.label}`; }
+          else if (role === 'playerHand') { slotEl.textContent = 'TAY BẠN (CHỈ BẠN THẤY)'; cardEl.textContent = `${G.playerHand.short} — ${G.playerHand.label}`; }
+          else if (role === 'bossForehead') { slotEl.textContent = 'TRÁN ĐỊCH (CHỈ BẠN THẤY)'; cardEl.textContent = `${G.bossForehead.short} — ${G.bossForehead.label}`; }
+          tip.classList.remove('hidden');
+        } else if (tip) {
+          tip.classList.add('hidden');
+        }
+      },
+
+      update(dt, t) {
+        if (!this.ready) return;
+
+        this.deskAutoClock -= dt;
+        if (this.deskAutoClock <= 0) {
+          this.deskAutoClock = 3.8 + Math.random() * 4.5;
+          if (this.deskFlickerTimer <= 0) {
+            this.deskFlickerTimer = 0.42 + Math.random() * 0.50;
+            if (Math.random() < 0.55) HorrorAudio.playFlicker();
+          }
+        }
+        let deskMult = 1.0;
+        if (this.blackoutTimer > 0) {
+          this.blackoutTimer -= dt;
+          deskMult = Math.sin(t * 65) > 0.3 ? 0.0 : 0.16;
+        } else if (this.deskFlickerTimer > 0) {
+          this.deskFlickerTimer -= dt;
+          const p = Math.sin(t * 54) + Math.cos(t * 87);
+          deskMult = p < 0.15 ? 0.03 : (p > 1.2 ? 1.15 : 0.48);
+        }
+        this.deskSpot.intensity = 3.2 * deskMult;
+        this.deskConeMat.opacity = 0.09 * deskMult;
+        this.deskBulbMat.color.setHex(deskMult < 0.15 ? 0x2a1c12 : 0xffe4a3);
+        this.deskBounceLight.intensity = 1.15 * deskMult;
+        if (this.bossFaceLight) this.bossFaceLight.intensity = 2.35 * deskMult;
+
+        if (this.fanBlades) this.fanBlades.rotation.z -= dt * 1.4;
+        if (this.bunkerRedSpot) {
+          let redBoost = 0;
+          if (this.redFlashTimer > 0) {
+            this.redFlashTimer -= dt;
+            redBoost = Math.sin(t * 28) * 2.4 + 2.4;
+          }
+          this.bunkerRedSpot.intensity = 4.5 + Math.sin(t * 2.2) * 1.1 + redBoost;
+        }
+
+        if (this.bossUpperBody && this.bossHead) {
+          this.bossUpperBody.position.y = Math.sin(t * 1.7) * 0.016;
+          let targetHeadZ = 0.14, targetTilt = 0, targetPitch = this.pointer.y * 0.12 + 0.04, targetYaw = this.pointer.x * 0.28;
+          if (this.stareTimer > 0) {
+            this.stareTimer -= dt;
+            targetHeadZ = 0.34; targetTilt = 0.24; targetPitch = 0.14; targetYaw = 0;
+          }
+          this.bossHead.position.z += (targetHeadZ - this.bossHead.position.z) * Math.min(1, dt * 5.0);
+          this.bossHead.rotation.y += (targetYaw - this.bossHead.rotation.y) * Math.min(1, dt * 6);
+          this.bossHead.rotation.z += (targetTilt - this.bossHead.rotation.z) * Math.min(1, dt * 5);
+          this.bossHead.rotation.x += (targetPitch - this.bossHead.rotation.x) * Math.min(1, dt * 6);
+
+          this.bossWagerFingerObjs.forEach((f, idx) => {
+            if (f.intactGroup.visible) {
+              const wave = Math.sin(t * 3.8 - idx * 0.65);
+              f.intactGroup.rotation.x = wave > 0.78 ? 0.14 : 0;
+            } else {
+              f.intactGroup.rotation.x = 0;
+            }
+          });
+        }
+
+        if (this.ritual.active) {
+          if (this.ritual.stage === 'AIM_CHOP') {
+            this.updateRitualAim();
+            const overFinger = this.ritual.hoveredFingerIdx !== -1;
+            const tremble = overFinger ? 0.016 : 0.006;
+            const tx = this.ritual.targetPos.x + Math.sin(t * 42) * tremble;
+            const ty = this.ritual.targetPos.y + Math.cos(t * 36) * tremble;
+            const tz = this.ritual.targetPos.z + Math.sin(t * 31) * tremble;
+            this.ritual.currentPos.lerp(new THREE.Vector3(tx, ty, tz), Math.min(1, dt * 16));
+            this.rightHandCleaverGroup.position.copy(this.ritual.currentPos);
+            this.rightHandCleaverGroup.rotation.z = Math.sin(t * 24) * (overFinger ? 0.05 : 0.015);
+          } else if (this.ritual.stage === 'CHOPPING') {
+            this.ritual.chopAnimT += dt * 9.5;
+            const slamY = this.ritual.chopAnimT < 0.35
+              ? THREE.MathUtils.lerp(0.56, 0.28, this.ritual.chopAnimT / 0.35)
+              : THREE.MathUtils.lerp(0.28, 0.56, Math.min(1, (this.ritual.chopAnimT - 0.35) / 1.8));
+            this.rightHandCleaverGroup.position.y = slamY;
+          }
+        }
+
+        for (let i = this.bloodParticles.length - 1; i >= 0; i--) {
+          const p = this.bloodParticles[i];
+          p.vel.y -= 6.8 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          if (p.mesh.position.y < 0.185 && p.mesh.position.x < -0.5) {
+            p.mesh.position.y = 0.185;
+            p.vel.multiplyScalar(0.25);
+          } else if (p.mesh.position.y < 0.01) {
+            p.mesh.position.y = 0.01;
+            p.vel.multiplyScalar(0.25);
+          }
+          p.life -= dt;
+          if (p.life <= 0) {
+            this.scene.remove(p.mesh);
+            this.bloodParticles.splice(i, 1);
+          }
+        }
+        for (const s of this.severedFingers) {
+          if (s.mesh.position.y > 0.03) {
+            s.vel.y -= 6.5 * dt;
+            s.mesh.position.addScaledVector(s.vel, dt);
+            s.mesh.rotation.x += s.spin.x * dt;
+            s.mesh.rotation.z += s.spin.z * dt;
+          } else {
+            s.mesh.position.y = 0.03;
+          }
+        }
+
+        this.updateCardHover(dt);
+        if (this.dustPoints) this.dustPoints.rotation.y = t * 0.025;
+
+        const parallaxScale = this.ritual.active ? 0.01 : 0.05;
+        this.camCurrent.yaw += (this.camTarget.yaw + this.pointer.x * parallaxScale - this.camCurrent.yaw) * Math.min(1, dt * 6);
+        this.camCurrent.pitch += (this.camTarget.pitch + this.pointer.y * (parallaxScale * 0.7) - this.camCurrent.pitch) * Math.min(1, dt * 6);
+        this.camCurrent.dist += (this.camTarget.dist - this.camCurrent.dist) * Math.min(1, dt * 5);
+        this.camCurrent.lookY += (this.camTarget.lookY - this.camCurrent.lookY) * Math.min(1, dt * 5);
+        this.camCurrent.lookZ += (this.camTarget.lookZ - this.camCurrent.lookZ) * Math.min(1, dt * 5);
+
+        let sx = 0, sy = 0;
+        if (this.shakePower > 0.002) {
+          sx = (Math.random() - 0.5) * this.shakePower; sy = (Math.random() - 0.5) * this.shakePower;
+          this.shakePower *= 0.86;
+        }
+        const r = this.camCurrent.dist;
+        const cx = Math.sin(this.camCurrent.yaw) * Math.cos(this.camCurrent.pitch) * r;
+        const cy = Math.sin(this.camCurrent.pitch) * r + 0.55 + Math.sin(t * 1.4) * 0.012;
+        const cz = Math.cos(this.camCurrent.yaw) * Math.cos(this.camCurrent.pitch) * r + 0.16;
+        this.camera.position.set(cx + sx, cy + sy, cz);
+        this.camera.lookAt(this.viewMode === 'hand' ? -1.18 : 0, this.camCurrent.lookY, this.camCurrent.lookZ);
+        this.camera.rotation.z += this.dutchAngleTarget;
+        this.renderer.render(this.scene, this.camera);
+      }
+    };
+
+    function setCameraView(mode) { Scene3D.setCameraView(mode); }
+    function setQuality(mode) {
+      document.getElementById('q-hd').className = mode === 'hd'
+        ? 'px-2 py-0.5 rounded text-[9px] font-extrabold bg-amber-500 text-black transition'
+        : 'px-2 py-0.5 rounded text-[9px] font-extrabold text-slate-300 transition';
+      document.getElementById('q-ps1').className = mode === 'ps1'
+        ? 'px-2 py-0.5 rounded text-[9px] font-extrabold bg-amber-500 text-black transition'
+        : 'px-2 py-0.5 rounded text-[9px] font-extrabold text-slate-300 transition';
+      Scene3D.setQuality(mode);
+    }
+
+    function triggerTestChopRitual() {
+      if (Scene3D.ritual.active) return;
+      if (!Scene3D.intactFingers.some(Boolean)) Scene3D.resetAllFingersAndBlood();
+      Scene3D.startChopRitual(1, true, () => {
+        showCenterAlert('🔪 Test Chặt Tay hoàn tất! (Bấm Chơi Lại để hồi đủ 5 ngón)');
+      });
+    }
+
+    /* =========================================================================
+       5. EXACT 100% LOGIC SOLVER & BOSS STAKE AI (v6.3 ZERO NOISE)
+       ========================================================================= */
+    function initOrderedHypotheses(visibleCardIds) {
+      const hidden = FULL_DECK.filter(c => !visibleCardIds.includes(c.id));
+      const hyps = [];
+      for (const a of hidden) {
+        for (const b of hidden) {
+          if (a.id !== b.id) hyps.push({ a, b, prob: 0 });
+        }
+      }
+      const p = hyps.length > 0 ? 1 / hyps.length : 0;
+      hyps.forEach(h => { h.prob = p; });
+      return hyps;
+    }
+
+    function isHypothesisLogicallyValid(bossId, activeMask, roundNum, prevFirstCat, bossAnswersHistory, pFore, bHand) {
+      const effId = getEffectiveBossId(bossId, activeMask);
+      const isTier3 = (effId === 'bat_loi' || effId === 'mu_sat_nhan' || effId === 'phu_nhan');
+
+      if (!isTier3) {
+        let simLied = false;
+        for (const e of bossAnswersHistory) {
+          const truth = evalQuestion(e.qId, pFore, bHand);
+          const trig = bossDeterministicTrigger(effId, e.qId, e.turnIdx, pFore, bHand, roundNum, prevFirstCat).triggered;
+          if (!simLied && trig) {
+            const allowed = bossAllowedWrongAnswers(effId, e.qId, truth);
+            if (!allowed.includes(e.ans)) return false;
+            simLied = true;
+          } else {
+            if (e.ans !== truth) return false;
+          }
+        }
+        return true;
+      }
+
+      // Tier 3 Iron Oath Exact Logic Check (Max 1 lie, strictly obeys Iron Oath)
+      const mismatches = [];
+      for (const e of bossAnswersHistory) {
+        const truth = evalQuestion(e.qId, pFore, bHand);
+        if (e.ans !== truth) mismatches.push({ e, truth });
+      }
+      if (mismatches.length > 1) return false;
+
+      if (effId === 'bat_loi') {
+        if (mismatches.length === 1 && Q_BY_ID[mismatches[0].e.qId].cat === 'cmp') return false;
+        return true;
+      }
+
+      if (effId === 'mu_sat_nhan') {
+        if (mismatches.length === 1) {
+          const allowed = bossAllowedWrongAnswers('mu_sat_nhan', mismatches[0].e.qId, mismatches[0].truth);
+          if (!allowed.includes(mismatches[0].e.ans)) return false;
+        }
+        return true;
+      }
+
+      if (effId === 'phu_nhan') {
+        if (mismatches.length === 1 && mismatches[0].e.turnIdx === 2) return false;
+        return true;
+      }
+
+      return true;
+    }
+
+    function computeExactLogicDistribution(visibleIds, bossId, activeMask, roundNum, prevFirstCat, bossAnswersHistory) {
+      const hyps = initOrderedHypotheses(visibleIds);
+      let validCount = 0;
+      for (const h of hyps) {
+        const ok = isHypothesisLogicallyValid(bossId, activeMask, roundNum, prevFirstCat, bossAnswersHistory, h.a, h.b);
+        h.prob = ok ? 1 : 0;
+        if (ok) validCount += 1;
+      }
+      if (validCount === 0) {
+        const u = 1 / hyps.length;
+        hyps.forEach(h => { h.prob = u; });
+        return { belief: hyps, validCount: 0, fellBack: true };
+      }
+      hyps.forEach(h => { h.prob /= validCount; });
+      return { belief: hyps, validCount, fellBack: false };
+    }
+
+    function bestMarginalCard(belief) {
+      const mapA = {}, mapB = {};
+      for (const st of belief) {
+        mapA[st.a.id] = (mapA[st.a.id] || 0) + st.prob;
+        mapB[st.b.id] = (mapB[st.b.id] || 0) + st.prob;
+      }
+      let best = { slot: 'A', cardId: null, probability: 0 };
+      for (const [cid, prob] of Object.entries(mapA)) {
+        if (prob > best.probability) best = { slot: 'A', cardId: cid, probability: prob };
+      }
+      for (const [cid, prob] of Object.entries(mapB)) {
+        if (prob > best.probability) best = { slot: 'B', cardId: cid, probability: prob };
+      }
+      return best;
+    }
+
+    function computeBossBaseWinProb(witness, bHand, pFore) {
+      const hyps = initOrderedHypotheses([witness.id, bHand.id, pFore.id]);
+      let wins = 0;
+      for (const st of hyps) {
+        const pBase = baseScore(st.b, pFore);
+        const bBase = baseScore(bHand, st.a);
+        const cmp = compareWithTieBreak(pBase, bBase, st.b, pFore, bHand, st.a);
+        if (cmp.winner === 'boss') wins += st.prob;
+      }
+      return wins;
+    }
+
+    function decideBossStake(boss, witness, bHand, pFore, questionsAsked) {
+      const winProb = computeBossBaseWinProb(witness, bHand, pFore);
+      let action = 'CHECK', isBluff = false;
+      const raiseReq = questionsAsked < 3 ? CONFIG.BOSS_RAISE_THRESHOLD + 0.04 : CONFIG.BOSS_RAISE_THRESHOLD;
+      if (winProb >= raiseReq) action = 'RAISE';
+      else if (winProb <= CONFIG.BOSS_BLUFF_THRESHOLD) {
+        const bluffChance = CONFIG.BOSS_BLUFF_CHANCE_BY_TIER[boss.tier] || 0.15;
+        if (Math.random() < bluffChance) { action = 'RAISE'; isBluff = true; }
+      }
+      return { action, winProb, isBluff };
+    }
+
+    /* =========================================================================
+       6. GAME STATE MACHINE (v6.3 STRICT LOGIC + EARLY VERDICT + CHOP RITUAL)
+       ========================================================================= */
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    let G = {};
+    function currentBoss() { return G.runBosses[G.stageIdx]; }
+    function getExactReadReward(qCount) { return CONFIG.EXACT_READ_REWARD_BY_QCOUNT[qCount] || 2; }
+
+    function startNewRun() {
+      closeModal();
+      const pickedIds = new Set();
+      const runBosses = CONFIG.RUN_BOSS_TIERS.map(tier => {
+        const candidates = shuffle(BOSS_POOL.filter(b => b.tier === tier && !pickedIds.has(b.id)));
+        const chosen = candidates[0];
+        pickedIds.add(chosen.id);
+        return chosen;
+      });
+
+      G = {
+        runBosses,
+        stageIdx: 0,
+        playerFingers: CONFIG.PLAYER_START_FINGERS,
+        bossFingers: CONFIG.BOSS_FINGERS_BY_TIER[CONFIG.RUN_BOSS_TIERS[0]],
+        bossMaxFingers: CONFIG.BOSS_FINGERS_BY_TIER[CONFIG.RUN_BOSS_TIERS[0]],
+        roundNum: 0,
+        prevFirstCat: null,
+        showLogicHint: CONFIG.SHOW_LOGIC_HINT_DEFAULT,
+
+        witness: null, playerHand: null, playerForehead: null, bossHand: null, bossForehead: null,
+        deadCards: [], hiddenPool: [],
+        scratchTran: {}, scratchTay: {},
+
+        questionsAsked: 0,
+        phase: 'PLAYER_ASK',
+        playerAskedIds: [],
+        currentRoundFirstCat: null,
+        activeJudgeMask: null,
+        judgeMaskCycleIdx: Math.floor(Math.random() * 3),
+        bossSecretLieSlot: null,
+        bossLied: false,
+        ledger: [],
+
+        readMode: 'PASS',
+        readCardId: null,
+        stakeChoice: 'CHECK',
+        pendingPlayerVerdict: null,
+        pendingBossVerdict: null
+      };
+
+      Scene3D.resetAllFingersAndBlood();
+      syncLogicHintButton();
+      startStage(0);
+    }
+
+    function startStage(idx) {
+      G.stageIdx = idx;
+      const boss = currentBoss();
+      G.bossMaxFingers = CONFIG.BOSS_FINGERS_BY_TIER[boss.tier];
+      G.bossFingers = G.bossMaxFingers;
+      G.roundNum = 0;
+      G.prevFirstCat = null;
+      Scene3D.setKillerMask(boss.mask);
+      Scene3D.syncBossFingers3D(G.bossFingers, false);
+      toggleSettingsMenu(false);
+      startRound();
+    }
+
+    function startRound() {
+      G.roundNum += 1;
+      const deck = shuffle(FULL_DECK);
+      G.witness = deck[0];
+      G.playerHand = deck[1];
+      G.playerForehead = deck[2];
+      G.bossHand = deck[3];
+      G.bossForehead = deck[4];
+      G.deadCards = deck.slice(5);
+
+      const playerKnown = new Set([G.witness.id, G.playerHand.id, G.bossForehead.id]);
+      G.hiddenPool = FULL_DECK.filter(c => !playerKnown.has(c.id));
+      G.scratchTran = {}; G.scratchTay = {};
+      G.hiddenPool.forEach(c => { G.scratchTran[c.id] = 0; G.scratchTay[c.id] = 0; });
+
+      G.questionsAsked = 0;
+      G.phase = 'PLAYER_ASK';
+      G.playerAskedIds = [];
+      G.currentRoundFirstCat = null;
+      G.bossLied = false;
+      G.ledger = [];
+
+      const boss = currentBoss();
+      if (boss.id === 'tham_phan') {
+        const masks = ['bat_loi', 'mu_sat_nhan', 'phu_nhan'];
+        G.activeJudgeMask = masks[(G.judgeMaskCycleIdx + G.roundNum - 1) % 3];
+      } else {
+        G.activeJudgeMask = null;
+      }
+
+      const effId = getEffectiveBossId(boss.id, G.activeJudgeMask);
+      if (effId === 'bat_loi' || effId === 'mu_sat_nhan') {
+        // 0..2 = lie on that turn, 3 = tell truth all 3 turns (max 1 lie)
+        G.bossSecretLieSlot = Math.floor(Math.random() * 4);
+      } else if (effId === 'phu_nhan') {
+        // 0..1 = lie on Q1/Q2, 2 = tell truth all 3 turns (Iron Oath: Q3 always truth)
+        G.bossSecretLieSlot = Math.floor(Math.random() * 3);
+      } else {
+        G.bossSecretLieSlot = null;
+      }
+
+      G.readMode = 'PASS';
+      G.readCardId = null;
+      G.stakeChoice = 'CHECK';
+      G.pendingPlayerVerdict = null;
+      G.pendingBossVerdict = null;
+
+      Scene3D.setCameraView('boss');
+      Scene3D.syncTableCards(G.witness, G.playerHand, G.bossForehead, G.bossHand, false);
+      HorrorAudio.playCard();
+
+      if (boss.id === 'tham_phan') {
+        const mInfo = JUDGE_MASK_META[G.activeJudgeMask];
+        showBossSpeech(`"Vòng ${G.roundNum} — Ta đeo [${mInfo.name}]. ${mInfo.rule}"`);
+      } else {
+        showBossSpeech(G.roundNum === 1 ? boss.intro : `"Vòng ${G.roundNum}. Ngươi còn ${G.playerFingers} ngón, ta còn ${G.bossFingers} ngón. Hỏi đi..."`);
+      }
+      renderAll();
+    }
+
+    function bossAnswerFromProfile(qId, turnIdx) {
+      const boss = currentBoss();
+      const effId = getEffectiveBossId(boss.id, G.activeJudgeMask);
+      const truth = evalQuestion(qId, G.playerForehead, G.bossHand);
+      const q = Q_BY_ID[qId];
+      const isTier3 = (effId === 'bat_loi' || effId === 'mu_sat_nhan' || effId === 'phu_nhan');
+
+      let shouldLie = false, tag = '', reason = '';
+
+      if (!isTier3) {
+        if (G.bossLied) {
+          shouldLie = false;
+          tag = 'THẬT — ĐÃ HẾT LƯỢT DỐI';
+          reason = 'Boss đã dùng hết 1 lần nói dối trước đó nên bắt buộc khai thật 100%.';
+        } else {
+          const trig = bossDeterministicTrigger(effId, qId, turnIdx, G.playerForehead, G.bossHand, G.roundNum, G.prevFirstCat);
+          if (trig.triggered) {
+            shouldLie = true;
+            tag = 'DỐI 100% — KÍCH HOẠT TẬT';
+            reason = trig.reason;
+          } else {
+            shouldLie = false;
+            tag = 'THẬT 100% — KHÔNG CHẠM TẬT';
+            reason = trig.reason;
+          }
+        }
+      } else {
+        if (effId === 'bat_loi') {
+          if (q.cat === 'cmp') {
+            shouldLie = false;
+            tag = 'THẬT 100% — LỜI THỀ THÉP';
+            reason = 'Kẻ Bắt Lời tuyệt đối 100% thật ở mọi câu So Sánh.';
+          } else if (!G.bossLied && G.bossSecretLieSlot < 3 && turnIdx >= G.bossSecretLieSlot) {
+            shouldLie = true;
+            tag = 'DỐI — LƯỢT BÍ MẬT TẦNG 3';
+            reason = 'Kích hoạt lượt nói dối bí mật trên câu Đếm Số/Chất.';
+          } else {
+            shouldLie = false;
+            tag = G.bossLied ? 'THẬT — ĐÃ HẾT LƯỢT DỐI' : 'THẬT — KHÔNG DỐI LƯỢT NÀY';
+            reason = G.bossLied ? 'Đã dùng hết tối đa 1 lời dối trong vòng.' : 'Không kích hoạt lượt dối ở câu này.';
+          }
+        } else if (effId === 'mu_sat_nhan') {
+          if (!G.bossLied && turnIdx === G.bossSecretLieSlot) {
+            shouldLie = true;
+            tag = 'DỐI — LƯỢT BÍ MẬT TẦNG 3';
+            reason = q.cat !== 'cmp'
+              ? 'Dối bí mật nhưng giữ Lời Thề Thép: chỉ lệch đúng ±1 đơn vị.'
+              : 'Dối bí mật trên câu So Sánh.';
+          } else {
+            shouldLie = false;
+            tag = G.bossLied ? 'THẬT — ĐÃ HẾT LƯỢT DỐI' : 'THẬT — KHÔNG DỐI LƯỢT NÀY';
+            reason = G.bossLied ? 'Đã dùng hết tối đa 1 lời dối trong vòng.' : 'Không kích hoạt lượt dối ở câu này.';
+          }
+        } else if (effId === 'phu_nhan') {
+          if (turnIdx === 2) {
+            shouldLie = false;
+            tag = 'THẬT 100% — LỜI THỀ THÉP';
+            reason = 'Phu Nhân Mặt Nạ tuyệt đối 100% thật ở Câu 3.';
+          } else if (!G.bossLied && turnIdx === G.bossSecretLieSlot) {
+            shouldLie = true;
+            tag = 'DỐI — LƯỢT BÍ MẬT TẦNG 3';
+            reason = `Chọn nói dối ở Câu ${turnIdx + 1} (trong 2 câu đầu).`;
+          } else {
+            shouldLie = false;
+            tag = G.bossLied ? 'THẬT — ĐÃ HẾT LƯỢT DỐI' : 'THẬT — KHÔNG DỐI LƯỢT NÀY';
+            reason = G.bossLied ? 'Đã dùng hết tối đa 1 lời dối trong vòng.' : 'Không kích hoạt lượt dối ở câu này.';
+          }
+        }
+      }
+
+      let ans = truth;
+      if (shouldLie) {
+        G.bossLied = true;
+        const allowed = bossAllowedWrongAnswers(effId, qId, truth);
+        ans = allowed[Math.floor(Math.random() * allowed.length)];
+      }
+      return { ans, lied: shouldLie, tag, reason };
+    }
+
+    function playerAskQuestion(qId) {
+      if (G.phase !== 'PLAYER_ASK' || G.playerAskedIds.includes(qId) || G.questionsAsked >= 3) return;
+      HorrorAudio.playCard();
+      const turnIdx = G.questionsAsked;
+      G.playerAskedIds.push(qId);
+      if (turnIdx === 0) G.currentRoundFirstCat = Q_BY_ID[qId].cat;
+
+      const { ans, lied, tag, reason } = bossAnswerFromProfile(qId, turnIdx);
+      G.ledger.push({ turnIdx, qId, ans, wasLieInternal: lied, logicTag: tag, logicReason: reason });
+      G.questionsAsked += 1;
+
+      Scene3D.triggerStare(1.1);
+      showBossSpeech(`"${Q_BY_ID[qId].short} — ${formatAnswer(qId, ans)}."`);
+      if (Math.random() < 0.30) Scene3D.triggerFlicker(0.32);
+
+      if (G.questionsAsked >= 3) enterVerdictPhase(false);
+      else renderAll();
+    }
+
+    function enterVerdictPhase(isEarly) {
+      if (G.questionsAsked < 1) return;
+      G.phase = 'VERDICT_PICK';
+      HorrorAudio.playHeartbeat();
+      document.getElementById('bottom-dock').classList.remove('tucked');
+      const bonus = getExactReadReward(G.questionsAsked);
+      if (isEarly) {
+        Scene3D.triggerStare(2.0);
+        showBossSpeech(`"Mới hỏi ${G.questionsAsked} câu đã dám chốt sớm ăn +${bonus}đ? Tự tin đấy..."`);
+        showCenterAlert(`⚡ CHỐT SỚM SAU ${G.questionsAsked} CÂU — ĐỌC ĐÍCH DANH ĐÚNG +${bonus}Đ!`);
+      } else {
+        showBossSpeech('"Hết 3 câu hỏi rồi. Chốt Đọc Vị và Mức Cược của ngươi đi..."');
+        showCenterAlert('🔪 PHA PHÁN QUYẾT — CHỌN ĐỌC VỊ & MỨC CƯỢC');
+      }
+      renderAll();
+    }
+
+    function backToAsking() {
+      if (G.phase !== 'VERDICT_PICK' || G.questionsAsked >= 3) return;
+      G.phase = 'PLAYER_ASK';
+      renderAll();
+    }
+
+    function setReadMode(mode) { G.readMode = mode; renderActionConsole(); }
+    function setReadCard(cardId) {
+      G.readCardId = cardId;
+      if (G.readMode === 'PASS') G.readMode = 'EXACT_TRAN';
+      renderActionConsole();
+    }
+    function setStakeChoice(action) { G.stakeChoice = action; renderActionConsole(); }
+
+    function submitPlayerVerdict() {
+      if (G.phase !== 'VERDICT_PICK') return;
+      if (G.readMode !== 'PASS' && !G.readCardId) return;
+
+      const playerVerdict = {
+        readMode: G.readMode,
+        readCardId: G.readMode === 'PASS' ? null : G.readCardId,
+        action: G.stakeChoice,
+        questionsAsked: G.questionsAsked
+      };
+      const bossVerdict = decideBossStake(currentBoss(), G.witness, G.bossHand, G.playerForehead, G.questionsAsked);
+
+      G.pendingPlayerVerdict = playerVerdict;
+      G.pendingBossVerdict = bossVerdict;
+
+      if (playerVerdict.action === 'RAISE' || bossVerdict.action === 'RAISE') {
+        Scene3D.triggerRaiseCue();
+      }
+
+      if (playerVerdict.action === 'CHECK' && bossVerdict.action === 'RAISE') {
+        G.phase = 'CALL_OR_FOLD';
+        Scene3D.triggerStare(2.8);
+        openPlayerCallFoldModal();
+        return;
+      }
+
+      resolveRoundShowdown(playerVerdict, bossVerdict, null);
+    }
+
+    function openPlayerCallFoldModal() {
+      const boss = currentBoss();
+      const forcedCall = G.playerFingers <= 1;
+      const bonus = getExactReadReward(G.questionsAsked);
+      let readSummary = 'Bỏ qua Đọc vị (0đ)';
+      if (G.pendingPlayerVerdict.readMode === 'PRESENCE') readSummary = `Đọc Có Mặt: ${CARD_BY_ID[G.pendingPlayerVerdict.readCardId].label} (+1/-1đ)`;
+      else if (G.pendingPlayerVerdict.readMode === 'EXACT_TRAN') readSummary = `Đọc Đích Danh: Trán Bạn = ${CARD_BY_ID[G.pendingPlayerVerdict.readCardId].label} (+${bonus}/-2đ)`;
+      else if (G.pendingPlayerVerdict.readMode === 'EXACT_TAY') readSummary = `Đọc Đích Danh: Tay Boss = ${CARD_BY_ID[G.pendingPlayerVerdict.readCardId].label} (+${bonus}/-2đ)`;
+
+      showModal(`
+        <div class="text-center space-y-3">
+          <div class="text-xs font-extrabold uppercase tracking-widest text-red-400">⚠ ĐỐI THỦ TỐ CƯỢC (RAISE)</div>
+          <h3 class="text-xl font-black text-white">${boss.name} nâng cược lên 2 NGÓN!</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Hắn nhìn thấy <strong>Trán Bạn</strong> và <strong>Tay Hắn</strong> — đang cầm bài mạnh hay đang <strong>Bluff</strong>?<br/>
+            Nếu thua kèo 2 ngón, bạn sẽ phải <strong>tự cầm dao chặt 2 ngón liên tiếp</strong>.<br/>
+            Lệnh bạn đã chốt: <strong>${readSummary}</strong>.
+          </p>
+          ${forcedCall ? `<div class="text-[11px] text-amber-300 font-bold bg-amber-950/50 border border-amber-500/40 rounded-lg p-2">Bạn chỉ còn 1 ngón cuối — bắt buộc THEO CƯỢC!</div>` : ''}
+          <div class="flex flex-col sm:flex-row justify-center gap-3 pt-2">
+            <button onclick="respondPlayerCallFold(true)" class="btn-crimson py-2.5 px-6 rounded-xl font-extrabold text-xs sm:text-sm">🔥 THEO CƯỢC (2 NGÓN)</button>
+            <button onclick="respondPlayerCallFold(false)" ${forcedCall ? 'disabled' : ''} class="btn-dark py-2.5 px-6 rounded-xl font-extrabold text-xs sm:text-sm">🏳 BỎ BÀI (TỰ CHẶT 1 NGÓN)</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function respondPlayerCallFold(playerCalls) {
+      closeModal();
+      resolveRoundShowdown(G.pendingPlayerVerdict, G.pendingBossVerdict, playerCalls);
+    }
+
+    function computePlayerReadResult(pV, pFore, bHand) {
+      if (pV.readMode === 'PASS' || !pV.readCardId) return { mod: 0, correct: null, text: 'Bỏ qua (0đ)' };
+      const cardLabel = CARD_BY_ID[pV.readCardId].label;
+      if (pV.readMode === 'PRESENCE') {
+        const correct = (pFore.id === pV.readCardId || bHand.id === pV.readCardId);
+        return { mod: correct ? CONFIG.PRESENCE_READ_REWARD : CONFIG.PRESENCE_READ_PENALTY, correct, text: `Có mặt ${cardLabel} → ${correct ? 'ĐÚNG (+1đ)' : 'SAI (-1đ)'}` };
+      }
+      const bonus = getExactReadReward(pV.questionsAsked);
+      const targetIsTran = pV.readMode === 'EXACT_TRAN';
+      const correct = (targetIsTran ? pFore : bHand).id === pV.readCardId;
+      const mod = correct ? bonus : CONFIG.EXACT_READ_PENALTY_WRONG;
+      const slotTxt = targetIsTran ? 'Trán Bạn' : 'Tay Boss';
+      const earlyTag = pV.questionsAsked < 3 ? ` [Chốt sớm ${pV.questionsAsked}c]` : '';
+      return { mod, correct, text: `${slotTxt} = ${cardLabel}${earlyTag} → ${correct ? `ĐÚNG (+${bonus}đ)` : 'SAI (-2đ)'}` };
+    }
+
+    function resolveRoundShowdown(pV, bV, playerCallChoice) {
+      G.phase = 'RESOLVING';
+      if (G.currentRoundFirstCat !== null) G.prevFirstCat = G.currentRoundFirstCat;
+
+      Scene3D.syncTableCards(G.witness, G.playerHand, G.bossForehead, G.bossHand, true);
+
+      const boss = currentBoss();
+      const pEv = evalHand(G.playerHand, G.playerForehead);
+      const bEv = evalHand(G.bossHand, G.bossForehead);
+      const pReadRes = computePlayerReadResult(pV, G.playerForehead, G.bossHand);
+      const pFinal = pEv.score + pReadRes.mod;
+      const bFinal = bEv.score;
+      const cmp = compareWithTieBreak(pFinal, bFinal, G.playerHand, G.playerForehead, G.bossHand, G.bossForehead);
+
+      let pLost = 0, bLost = 0, stakeOutcome = '', headline = '';
+
+      if (pV.action === 'CHECK' && bV.action === 'CHECK') {
+        if (cmp.winner === 'player') { bLost = 1; headline = 'BẠN THẮNG VÒNG — CHẶT 1 NGÓN BOSS!'; }
+        else { pLost = 1; headline = 'BẠN THUA VÒNG — TRẢ GIÁ 1 NGÓN!'; }
+        stakeOutcome = 'Cả hai CHECK → Cược 1 ngón.';
+      } else if (pV.action === 'RAISE' && bV.action === 'RAISE') {
+        if (cmp.winner === 'player') { bLost = 2; headline = 'ĐÔI BÊN CÙNG TỐ — BẠN CHẶT 2 NGÓN BOSS!'; }
+        else { pLost = 2; headline = 'ĐÔI BÊN CÙNG TỐ — TRẢ GIÁ 2 NGÓN!'; }
+        stakeOutcome = `Cả hai RAISE${bV.isBluff ? ' (Boss đã Bluff!)' : ''} → Đọ bài cược 2 ngón.`;
+      } else if (pV.action === 'RAISE' && bV.action === 'CHECK') {
+        const callThreshold = pV.questionsAsked < 3 ? CONFIG.CALL_THRESHOLD + 0.05 : CONFIG.CALL_THRESHOLD;
+        const bossCalls = (bV.winProb >= callThreshold || G.bossFingers <= 1);
+        if (!bossCalls) {
+          bLost = 1; headline = `${boss.name.toUpperCase()} BỎ BÀI (FOLD) — MẤT 1 NGÓN!`;
+          stakeOutcome = `Bạn RAISE, ${boss.name} thấy cửa thắng thấp (${Math.round(bV.winProb * 100)}%) nên FOLD!`;
+        } else {
+          if (cmp.winner === 'player') { bLost = 2; headline = 'BOSS THEO CƯỢC VÀ THUA — CHẶT 2 NGÓN!'; }
+          else { pLost = 2; headline = 'BOSS THEO CƯỢC VÀ LẬT KÈO — TRẢ GIÁ 2 NGÓN!'; }
+          stakeOutcome = `Bạn RAISE, ${boss.name} CALL (${Math.round(bV.winProb * 100)}%) → Đọ bài cược 2 ngón.`;
+        }
+      } else {
+        if (!playerCallChoice) {
+          pLost = 1;
+          headline = bV.isBluff ? 'BẠN SẬP BẪY BLUFF — FOLD TRẢ GIÁ 1 NGÓN!' : 'BẠN BỎ BÀI (FOLD) — TRẢ GIÁ 1 NGÓN';
+          stakeOutcome = `${boss.name} RAISE${bV.isBluff ? ' (BLUFF!)' : ''}, bạn chọn FOLD mất 1 ngón.`;
+        } else {
+          if (cmp.winner === 'player') { bLost = 2; headline = bV.isBluff ? 'BẮT BÀI BLUFF — CHẶT 2 NGÓN BOSS!' : 'THEO CƯỢC & THẮNG — CHẶT 2 NGÓN BOSS!'; }
+          else { pLost = 2; headline = 'THEO CƯỢC & THUA — TRẢ GIÁ 2 NGÓN!'; }
+          stakeOutcome = `${boss.name} RAISE${bV.isBluff ? ' (BLUFF!)' : ''}, bạn chọn CALL → Đọ bài cược 2 ngón.`;
+        }
+      }
+
+      const showDecodeModal = () => {
+        G.playerFingers = Math.max(0, G.playerFingers - pLost);
+        G.bossFingers = Math.max(0, G.bossFingers - bLost);
+        renderAll();
+
+        const bossQRows = G.ledger.map(e => {
+          const badge = e.wasLieInternal
+            ? `<span class="px-1.5 py-0.5 rounded bg-red-900 text-red-200 font-extrabold text-[10px]">${e.logicTag}</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-bold text-[10px]">${e.logicTag}</span>`;
+          return `<div class="text-[11px] bg-black/55 px-2.5 py-1.5 rounded border border-slate-800 space-y-0.5">
+            <div class="flex items-center justify-between gap-2">
+              <span>Câu ${e.turnIdx + 1}: <strong>${Q_BY_ID[e.qId].short}</strong> → <strong class="text-amber-300">${formatAnswer(e.qId, e.ans)}</strong></span>
+              ${badge}
+            </div>
+            <div class="text-[10px] text-slate-400">${e.logicReason}</div>
+          </div>`;
+        }).join('');
+
+        const cardBadge = (c, tag) => {
+          const st = SUIT_MAP[c.suit];
+          return `<div class="rounded-lg p-2 text-center border" style="background:${st.bg}; border-color:${st.border}">
+            <div class="text-[9px] uppercase text-slate-300 font-bold">${tag}</div>
+            <div class="text-lg font-black my-0.5" style="color:${st.color}">${st.sym} ${c.rank}</div>
+            <div class="text-[10px] text-white font-bold">${c.label}</div>
+          </div>`;
+        };
+
+        let nextBtnHtml = '';
+        if (G.playerFingers <= 0) {
+          nextBtnHtml = `<button onclick="startNewRun()" class="btn-crimson py-2.5 px-6 rounded-xl font-extrabold text-sm">☠ MẤT HẾT 5 NGÓN — CHƠI LẠI TỪ ĐẦU</button>`;
+        } else if (G.bossFingers <= 0) {
+          if (G.stageIdx >= G.runBosses.length - 1) {
+            nextBtnHtml = `<button onclick="startNewRun()" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">👑 PHÁ ĐẢO ÁN TRÁN v6.3 (CÒN ${G.playerFingers}/5 NGÓN) — CHƠI LẠI</button>`;
+          } else {
+            nextBtnHtml = `<button onclick="closeModal(); startStage(${G.stageIdx + 1});" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">🔪 HẠ GỤC ${boss.name.toUpperCase()} — TIẾN TỚI TRẬN ${G.stageIdx + 2}/${G.runBosses.length} →</button>`;
+          }
+        } else {
+          nextBtnHtml = `<button onclick="closeModal(); startRound();" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">TIẾP TỤC VÒNG ${G.roundNum + 1} →</button>`;
+        }
+
+        showModal(`
+          <div class="space-y-3.5">
+            <div class="text-center border-b border-slate-800 pb-3">
+              <div class="text-[10px] font-extrabold uppercase tracking-widest ${bLost > pLost ? 'text-emerald-400' : 'text-red-400'}">BẢNG GIẢI MÃ PHÁN QUYẾT — VÒNG ${G.roundNum}</div>
+              <h3 class="text-lg sm:text-xl font-black text-white mt-1">${headline}</h3>
+              <p class="text-xs text-slate-300 mt-1">${stakeOutcome}</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              ${cardBadge(G.playerHand, 'TAY BẠN')}
+              ${cardBadge(G.playerForehead, 'TRÁN BẠN')}
+              ${cardBadge(G.witness, 'NHÂN CHỨNG')}
+              ${cardBadge(G.bossHand, 'TAY BOSS')}
+              ${cardBadge(G.bossForehead, 'TRÁN BOSS')}
+            </div>
+            <div class="text-[10px] text-slate-400 font-mono-code text-center">4 Lá ngoài ván: ${G.deadCards.map(c => c.label).join(' • ')}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono-code">
+              <div class="rounded-xl bg-slate-900/90 border border-amber-500/40 p-2.5 space-y-1">
+                <div class="flex justify-between text-[10px] text-slate-400">
+                  <span>BẠN (${pV.action} • ${pV.questionsAsked} câu)</span>
+                  <span class="text-red-300 font-bold">${G.playerFingers}/5 NGÓN ${pLost ? `(-${pLost})` : ''}</span>
+                </div>
+                <div class="text-slate-200">Bài gốc: <strong>${pEv.score}đ</strong> (${pEv.type})</div>
+                <div class="${pReadRes.mod > 0 ? 'text-emerald-300' : pReadRes.mod < 0 ? 'text-red-300' : 'text-slate-400'}">Đọc vị: ${pReadRes.text}</div>
+                <div class="text-sm font-black text-amber-300 border-t border-slate-800 pt-1">TỔNG ĐIỂM: ${pFinal}đ</div>
+              </div>
+              <div class="rounded-xl bg-slate-900/90 border border-red-500/40 p-2.5 space-y-1">
+                <div class="flex justify-between text-[10px] text-slate-400">
+                  <span>${boss.name.toUpperCase()} (${bV.action}${bV.isBluff ? ' BLUFF' : ''})</span>
+                  <span class="text-amber-300 font-bold">${G.bossFingers}/${G.bossMaxFingers} NGÓN ${bLost ? `(-${bLost})` : ''}</span>
+                </div>
+                <div class="text-slate-200">Bài gốc: <strong>${bEv.score}đ</strong> (${bEv.type})</div>
+                <div class="text-slate-400">Tỷ lệ thắng ước lượng của Boss: ${Math.round(bV.winProb * 100)}%</div>
+                <div class="text-sm font-black text-red-300 border-t border-slate-800 pt-1">TỔNG ĐIỂM: ${bFinal}đ</div>
+              </div>
+            </div>
+            ${cmp.tieBreak ? `<div class="text-center text-[11px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/40 rounded-lg py-1 px-2 font-mono-code">⚖ Bằng điểm (${pFinal}đ) → Phá hòa: <strong>${cmp.tieBreak}</strong></div>` : ''}
+            <div class="space-y-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Giải Mã Lời Khai Của ${boss.name}</div>
+              ${bossQRows}
+            </div>
+            <div class="pt-2 flex justify-center">${nextBtnHtml}</div>
+          </div>
+        `);
+      };
+
+      if (pLost > 0) {
+        showBossSpeech(`"${pLost === 2 ? 'Cầm dao lên. Trả đủ 2 ngón tay cho ta...' : 'Cầm dao lên. Tự chặt 1 ngón của ngươi đi...'}"`);
+        Scene3D.startChopRitual(pLost, false, showDecodeModal);
+      } else {
+        HorrorAudio.playVisceralChop();
+        if (bLost > 0) Scene3D.syncBossFingers3D(Math.max(0, G.bossFingers - bLost), true);
+        setTimeout(showDecodeModal, 520);
+      }
+    }
+
+    /* =========================================================================
+       7. DRAWERS, COMPACT DOCK & HUD RENDERING
+       ========================================================================= */
+    function toggleLeftDrawer(force) {
+      const el = document.getElementById('drawer-left');
+      el.classList.toggle('open', typeof force === 'boolean' ? force : !el.classList.contains('open'));
+    }
+    function toggleRightDrawer(force) {
+      const el = document.getElementById('drawer-right');
+      el.classList.toggle('open', typeof force === 'boolean' ? force : !el.classList.contains('open'));
+    }
+    function toggleSettingsMenu(force) {
+      const el = document.getElementById('settings-menu');
+      el.classList.toggle('hidden', typeof force === 'boolean' ? !force : !el.classList.contains('hidden'));
+    }
+    function toggleDockTuck() {
+      const dock = document.getElementById('bottom-dock');
+      const btn = document.getElementById('btn-tuck-dock');
+      const tucked = dock.classList.toggle('tucked');
+      btn.textContent = tucked ? '▴' : '▾';
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (Scene3D.ritual.active) return;
+      if (e.key === 'Escape') {
+        toggleLeftDrawer(false); toggleRightDrawer(false); toggleSettingsMenu(false);
+      } else if (e.key === ' ') {
+        if (document.getElementById('modal-overlay').classList.contains('hidden')) {
+          e.preventDefault(); toggleDockTuck();
+        }
+      } else if (e.key.toLowerCase() === 'w') {
+        setCameraView('boss');
+      } else if (e.key.toLowerCase() === 's') {
+        setCameraView('hand');
+      }
+    });
+
+    function cycleSlot(which, cardId) {
+      if (which === 'tran') G.scratchTran[cardId] = ((G.scratchTran[cardId] || 0) + 1) % 3;
+      else G.scratchTay[cardId] = ((G.scratchTay[cardId] || 0) + 1) % 3;
+      renderScratchpad();
+    }
+    function resetScratchpad() {
+      G.hiddenPool.forEach(c => { G.scratchTran[c.id] = 0; G.scratchTay[c.id] = 0; });
+      renderScratchpad();
+    }
+    function syncLogicHintButton() {
+      const btn = document.getElementById('btn-logic-hint');
+      if (!btn) return;
+      btn.textContent = G.showLogicHint ? 'Gợi ý Logic 100%: BẬT' : 'Gợi ý Logic 100%: TẮT';
+      btn.classList.toggle('border-cyan-400', G.showLogicHint);
+      btn.classList.toggle('text-cyan-300', G.showLogicHint);
+    }
+    function toggleLogicHint() {
+      G.showLogicHint = !G.showLogicHint;
+      syncLogicHintButton();
+      renderScratchpad();
+    }
+
+    function renderScratchpad() {
+      const renderRow = (elId, mapObj, pickCls, which) => {
+        const marks = ['', '✕', '★'];
+        document.getElementById(elId).innerHTML = G.hiddenPool.map(c => {
+          const st = SUIT_MAP[c.suit];
+          const state = mapObj[c.id] || 0;
+          const cls = state === 0 ? 'slot-none' : (state === 1 ? 'slot-elim' : pickCls);
+          return `
+            <button onclick="cycleSlot('${which}','${c.id}')" title="Trống → ✕ Loại → ★ Chốt nghi"
+              class="${cls} border rounded-md px-1 py-1 font-mono-code text-[10px] font-extrabold flex flex-col items-center justify-center leading-tight transition">
+              <span style="color:${state === 1 ? '#6b7280' : st.color}">${c.short}</span>
+              <span class="text-[8px] opacity-90">${marks[state] || '·'}</span>
+            </button>
+          `;
+        }).join('');
+      };
+      renderRow('scratchpad-tran', G.scratchTran, 'slot-pick-tran', 'tran');
+      renderRow('scratchpad-tay', G.scratchTay, 'slot-pick-tay', 'tay');
+
+      const hintBox = document.getElementById('logic-hint-box');
+      if (!G.showLogicHint) { hintBox.classList.add('hidden'); return; }
+      hintBox.classList.remove('hidden');
+
+      const pVis = [G.witness.id, G.playerHand.id, G.bossForehead.id];
+      const { belief, validCount } = computeExactLogicDistribution(pVis, currentBoss().id, G.activeJudgeMask, G.roundNum, G.prevFirstCat, G.ledger);
+      const bestM = bestMarginalCard(belief);
+      const sorted = [...belief].filter(h => h.prob > 0).sort((x, y) => y.prob - x.prob).slice(0, CONFIG.HYP_DISPLAY_TOP_N);
+
+      const topLines = sorted.map(h => `<div>• Trán ${h.a.short} / Tay ${h.b.short}: <strong>${Math.round(h.prob * 100)}%</strong></div>`).join('');
+      const bestSlotTxt = bestM.slot === 'A' ? 'Trán Bạn' : 'Tay Boss';
+      const bestCardTxt = bestM.cardId ? CARD_BY_ID[bestM.cardId].short : '-';
+      hintBox.innerHTML = `
+        <div class="text-[9px] text-amber-300 font-bold">Lọc Logic Thuần: Còn ${validCount}/30 cặp hợp lệ</div>
+        ${topLines}
+        <div class="border-t border-cyan-500/30 pt-0.5 text-[9px]">Đỉnh suy luận: <strong>${bestSlotTxt} = ${bestCardTxt} (${Math.round(bestM.probability * 100)}%)</strong></div>
+      `;
+    }
+
+    function renderActionConsole() {
+      const pill = document.getElementById('phase-pill');
+      const box = document.getElementById('action-console');
+
+      if (G.phase === 'PLAYER_ASK') {
+        pill.textContent = `CÂU ${G.questionsAsked + 1}/3`;
+        pill.className = 'px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/70 text-amber-300 font-mono-code text-[9px] font-extrabold uppercase';
+
+        const earlyBonus = G.questionsAsked > 0 ? getExactReadReward(G.questionsAsked) : 0;
+        const shortLabels = {
+          rank_1: 'Số 1', rank_2: 'Số 2', rank_3: 'Số 3',
+          suit_dao: '🗡 Đao', suit_khien: '🛡 Khiên', suit_mat: '👁 Mắt',
+          compare_rank: 'So SỐ', compare_suit: 'So CHẤT'
+        };
+
+        box.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${ALL_QUESTIONS.map(q => {
+              const used = G.playerAskedIds.includes(q.id);
+              const extra = q.id === 'compare_rank' ? 'border-cyan-500/60 text-cyan-200' : (q.id === 'compare_suit' ? 'border-amber-500/60 text-amber-200' : 'border-slate-600/80 text-slate-200');
+              return `<button onclick="playerAskQuestion('${q.id}')" ${used ? 'disabled' : ''} title="${q.short}" class="btn-dark ${extra} py-1.5 px-2.5 rounded-lg text-[11px] font-extrabold flex-1 min-w-[62px] text-center">${shortLabels[q.id]}</button>`;
+            }).join('')}
+            ${G.questionsAsked > 0 ? `<button onclick="enterVerdictPhase(true)" class="btn-amber py-1.5 px-3 rounded-lg font-black text-[11px] shrink-0">⚡ Chốt (+${earlyBonus}đ)</button>` : ''}
+          </div>
+        `;
+      } else if (G.phase === 'VERDICT_PICK') {
+        const bonus = getExactReadReward(G.questionsAsked);
+        pill.textContent = 'PHÁN QUYẾT';
+        pill.className = 'px-1.5 py-0.5 rounded bg-red-600 text-white font-mono-code text-[9px] font-extrabold uppercase animate-pulse';
+
+        const readReady = G.readMode === 'PASS' || Boolean(G.readCardId);
+        const cardPicker = G.readMode !== 'PASS' ? `
+          <div class="flex items-center gap-1 pt-1.5">
+            <span class="text-[9px] text-slate-400 font-bold uppercase shrink-0 mr-0.5">Chọn lá:</span>
+            ${G.hiddenPool.map(c => {
+              const st = SUIT_MAP[c.suit];
+              const active = G.readCardId === c.id;
+              return `<button onclick="setReadCard('${c.id}')" class="flex-1 py-1 rounded border font-mono-code text-[10px] font-extrabold transition ${active ? 'btn-choice-active' : 'bg-black/75 border-slate-700 hover:border-amber-400'}"><span style="color:${active ? '#fff' : st.color}">${c.short}</span></button>`;
+            }).join('')}
+          </div>
+        ` : '';
+
+        const backBtn = G.questionsAsked < 3 ? `<button onclick="backToAsking()" class="btn-dark py-1 px-2.5 rounded-lg text-[10px] font-bold shrink-0">← Hỏi</button>` : '';
+        box.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="flex flex-wrap items-center gap-1">
+                <button onclick="setReadMode('PASS')" class="px-2 py-1 rounded text-[10px] font-extrabold border border-slate-600 bg-black/75 ${G.readMode === 'PASS' ? 'btn-amber-active' : ''}">Bỏ qua</button>
+                <button onclick="setReadMode('PRESENCE')" class="px-2 py-1 rounded text-[10px] font-extrabold border border-slate-600 bg-black/75 ${G.readMode === 'PRESENCE' ? 'btn-cyan-active' : ''}">Có mặt ±1</button>
+                <button onclick="setReadMode('EXACT_TRAN')" class="px-2 py-1 rounded text-[10px] font-extrabold border border-slate-600 bg-black/75 ${G.readMode === 'EXACT_TRAN' ? 'btn-choice-active' : ''}">Trán +${bonus}/-2</button>
+                <button onclick="setReadMode('EXACT_TAY')" class="px-2 py-1 rounded text-[10px] font-extrabold border border-slate-600 bg-black/75 ${G.readMode === 'EXACT_TAY' ? 'btn-choice-active' : ''}">Tay +${bonus}/-2</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="setStakeChoice('CHECK')" class="btn-dark py-1 px-2.5 rounded text-[10px] font-extrabold ${G.stakeChoice === 'CHECK' ? 'btn-amber-active' : ''}">CHECK 1</button>
+                <button onclick="setStakeChoice('RAISE')" class="btn-dark py-1 px-2.5 rounded text-[10px] font-extrabold ${G.stakeChoice === 'RAISE' ? 'btn-choice-active' : ''}">RAISE 2</button>
+                ${backBtn}
+                <button onclick="submitPlayerVerdict()" ${readReady ? '' : 'disabled'} class="btn-crimson py-1 px-3 rounded font-black text-[10px] shrink-0">🔪 CHỐT</button>
+              </div>
+            </div>
+            ${cardPicker}
+          </div>
+        `;
+      } else {
+        box.innerHTML = `<div class="text-[11px] text-amber-300 font-bold py-1 text-center">Đang xử lý phán quyết...</div>`;
+      }
+    }
+
+    function renderAll() {
+      const boss = currentBoss();
+      document.getElementById('hdr-stage').textContent = `${G.stageIdx + 1}/${G.runBosses.length}`;
+      document.getElementById('hdr-round').textContent = G.roundNum;
+      document.getElementById('boss-tier-badge').textContent = `T${boss.tier}`;
+      document.getElementById('boss-name').textContent = boss.name;
+      if (boss.id === 'tham_phan' && G.activeJudgeMask) {
+        const mInfo = JUDGE_MASK_META[G.activeJudgeMask];
+        document.getElementById('boss-rule-box').innerHTML = `<div class="text-cyan-300 font-extrabold mb-1">🎭 Đang đeo: ${mInfo.name}</div><div>${mInfo.rule}</div>`;
+      } else {
+        document.getElementById('boss-rule-box').innerHTML = boss.ruleText;
+      }
+
+      Scene3D.syncBossFingers3D(G.bossFingers, false);
+      let bfHtml = '';
+      for (let i = 0; i < G.bossMaxFingers; i++) {
+        bfHtml += i < G.bossFingers
+          ? `<span class="w-4 h-4 rounded bg-red-900/90 border border-red-400 text-red-100 text-[9px] font-black flex items-center justify-center">I</span>`
+          : `<span class="w-4 h-4 rounded bg-black/60 border border-slate-800 text-slate-600 text-[9px] flex items-center justify-center">✕</span>`;
+      }
+      document.getElementById('boss-fingers-hud').innerHTML = bfHtml;
+
+      const romans = ['I', 'II', 'III', 'IV', 'V'];
+      let pfHtml = '';
+      for (let i = 0; i < CONFIG.PLAYER_START_FINGERS; i++) {
+        pfHtml += i < G.playerFingers
+          ? `<span class="w-4 h-4 rounded bg-red-900/90 border border-red-400 text-red-100 font-mono-code text-[9px] font-bold flex items-center justify-center">${romans[i]}</span>`
+          : `<span class="w-4 h-4 rounded bg-black/60 border border-slate-800 text-slate-600 font-mono-code text-[9px] flex items-center justify-center">✕</span>`;
+      }
+      document.getElementById('player-fingers-hud').innerHTML = pfHtml;
+
+      document.getElementById('hud-boss-forehead').textContent = G.bossForehead.short;
+      document.getElementById('hud-witness').textContent = G.witness.short;
+      document.getElementById('hud-player-hand').textContent = G.playerHand.short;
+
+      const curBonus = getExactReadReward(Math.max(1, G.questionsAsked));
+      document.getElementById('early-bonus-badge').textContent = G.questionsAsked === 0 ? '1/2/3c: +4/+3/+2đ' : `Đích danh: +${curBonus}đ`;
+
+      const ledgerEl = document.getElementById('qa-ledger');
+      if (G.ledger.length === 0) {
+        ledgerEl.innerHTML = `<div class="text-slate-500 italic text-[10px]">Chưa có câu hỏi nào trong vòng này...</div>`;
+      } else {
+        ledgerEl.innerHTML = G.ledger.map(e => {
+          const tip = getDirectionalTip(e.qId, e.ans);
+          return `<div class="bg-black/55 border border-slate-800 px-2 py-1.5 rounded">
+            <div><span class="text-amber-300 font-bold">C${e.turnIdx + 1}:</span> <span class="text-slate-300">${Q_BY_ID[e.qId].short}</span> <strong class="font-mono-code text-white">→ ${formatAnswer(e.qId, e.ans)}</strong></div>
+            ${tip ? `<div class="text-[9px] text-cyan-300/90 font-mono-code mt-0.5">${tip}</div>` : ''}
+          </div>`;
+        }).join('');
+      }
+
+      renderScratchpad();
+      renderActionConsole();
+    }
+
+    function showBossSpeech(text) {
+      const el = document.getElementById('boss-speech-box');
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+    function showCenterAlert(text) {
+      const el = document.getElementById('center-alert');
+      el.textContent = text;
+      el.classList.remove('hidden');
+      clearTimeout(window._caTimer);
+      window._caTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+    function showModal(html) {
+      document.getElementById('modal-card').innerHTML = html;
+      const ov = document.getElementById('modal-overlay');
+      ov.classList.remove('hidden'); ov.classList.add('flex');
+    }
+    function closeModal() {
+      const ov = document.getElementById('modal-overlay');
+      ov.classList.add('hidden'); ov.classList.remove('flex');
+    }
+
+    function openRulesModal() {
+      showModal(`
+        <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 class="text-base font-black text-amber-300">LUẬT CHƠI — ÁN TRÁN v6.3 (LUẬT CỨNG 100% LOGIC)</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-base px-2">✕</button>
+          </div>
+          <p><strong class="text-white">1. Bộ bài 9 lá độc nhất &amp; 4 Lá Ngoài Ván:</strong> 3 Chất <strong>Đao (🗡) / Khiên (🛡) / Mắt (👁)</strong> × Số <code>1, 2, 3</code>. Rê chuột lên các lá bài 3D trên bàn để soi rõ. Trong 6 lá ẩn, có <strong>2 lá ở Trán Bạn / Tay Boss</strong> và <strong>4 lá ngoài ván</strong>.</p>
+          <p><strong class="text-white">2. Thẩm Vấn Luật Cứng 100% (Không Nhiễu Ngẫu Nhiên):</strong> Hỏi 1–3 câu về 2 lá Boss thấy <code>{Trán Bạn, Tay Boss}</code>. Boss Tầng 1–2 chỉ nói dối <strong>100% khi chạm đúng tật cứng</strong> (tối đa 1 lần; không chạm là thật cả 3 câu). Boss Tầng 3 dối tối đa 1 lần bí mật nhưng bắt buộc giữ <strong>Lời Thề Thép 100%</strong> làm điểm tựa suy luận.</p>
+          <p><strong class="text-white">3. Đọc Vị 2 Bậc &amp; Chốt Sớm Ăn To:</strong> Chốt Đọc Đích Danh sau <strong>1 câu → +4đ</strong> | <strong>2 câu → +3đ</strong> | <strong>3 câu → +2đ</strong> (Sai: <strong>-2đ</strong>). Đọc Có Mặt: <strong>+1đ / -1đ</strong>.</p>
+          <p><strong class="text-white">4. Điểm Song Át, Cược &amp; Nghi Thức Tự Chặt Tay:</strong> Bài Lẻ <code>3–5đ</code> | Đồng Chất <code>6–8đ</code> | Đôi 3-3: <code>10đ</code> | Đôi 2-2: <code>11đ</code> | Song Át 1-1: <code>13đ</code>. Phá hòa 0%: Chất Tay → Chất Trán (<code>Đao &gt; Mắt &gt; Khiên</code>) → Cặp số. Khi thua vòng, bạn buộc phải <strong>tự cầm dao phay rà chuột lên bàn tay mình để chặt ngón trả giá</strong>!</p>
+          <div class="pt-2 flex justify-end"><button onclick="closeModal()" class="btn-amber py-2 px-5 rounded-lg font-extrabold text-xs">VÀO BÀN THẨM VẤN</button></div>
+        </div>
+      `);
+    }
+
+    /* =========================================================================
+       8. AUTOMATED 18-CASE QA SUITE (v6.3 — EXACT 100% LOGIC VERIFICATION)
+       ========================================================================= */
+    function runQASuite() {
+      const results = [];
+      const add = (id, name, pass, info = '') => results.push({ id, name, pass: Boolean(pass), info });
+
+      const d = shuffle(FULL_DECK);
+      add('QA-01', 'Chia 5 lá độc nhất + 4 lá ngoài ván', new Set(d.slice(0, 5).map(c => c.id)).size === 5 && d.slice(5).length === 4);
+
+      const mirrorCmp = compareWithTieBreak(4, 4, CARD_BY_ID.dao_1, CARD_BY_ID.khien_3, CARD_BY_ID.dao_3, CARD_BY_ID.khien_1);
+      add('QA-02', 'Phá hòa cặp gương Đao1+Khiên3 vs Đao3+Khiên1', mirrorCmp.winner === 'boss', `Winner=${mirrorCmp.winner}`);
+
+      let totalDeals = 0, ties = 0;
+      for (let i0 = 0; i0 < 9; i0++) {
+        for (let i1 = 0; i1 < 9; i1++) { if (i1 === i0) continue;
+          for (let i2 = 0; i2 < 9; i2++) { if (i2 === i0 || i2 === i1) continue;
+            for (let i3 = 0; i3 < 9; i3++) { if (i3 === i0 || i3 === i1 || i3 === i2) continue;
+              for (let i4 = 0; i4 < 9; i4++) { if (i4 === i0 || i4 === i1 || i4 === i2 || i4 === i3) continue;
+                totalDeals++;
+                const pH = FULL_DECK[i1], pF = FULL_DECK[i2], bH = FULL_DECK[i3], bF = FULL_DECK[i4];
+                const r = compareWithTieBreak(baseScore(pH, pF), baseScore(bH, bF), pH, pF, bH, bF);
+                if (r.winner !== 'player' && r.winner !== 'boss') ties++;
+              }
+            }
+          }
+        }
+      }
+      add('QA-03', 'Duyệt vét cạn 9P5 = 15.120 deal (0% hòa)', totalDeals === 15120 && ties === 0, `deals=${totalDeals}, ties=${ties}`);
+
+      add('QA-04', 'So Sánh SỐ: Đao 1 vs Mắt 3 → <', evalQuestion('compare_rank', CARD_BY_ID.dao_1, CARD_BY_ID.mat_3) === '<');
+      add('QA-05', 'So Sánh CHẤT: Đao 2 vs Mắt 2 → > (Đao khắc Mắt)', evalQuestion('compare_suit', CARD_BY_ID.dao_2, CARD_BY_ID.mat_2) === '>');
+      add('QA-06', 'So Sánh CHẤT: Đao 2 vs Khiên 2 → < (Khiên khắc Đao)', evalQuestion('compare_suit', CARD_BY_ID.dao_2, CARD_BY_ID.khien_2) === '<');
+      add('QA-07', 'So Sánh CHẤT đồng chất: Khiên 1 vs Khiên 3 → =', evalQuestion('compare_suit', CARD_BY_ID.khien_1, CARD_BY_ID.khien_3) === '=');
+
+      const r1 = computePlayerReadResult({ readMode: 'EXACT_TRAN', readCardId: 'dao_1', questionsAsked: 1 }, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2);
+      const r2 = computePlayerReadResult({ readMode: 'EXACT_TRAN', readCardId: 'dao_1', questionsAsked: 2 }, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2);
+      const r3 = computePlayerReadResult({ readMode: 'EXACT_TRAN', readCardId: 'dao_1', questionsAsked: 3 }, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2);
+      const rBad = computePlayerReadResult({ readMode: 'EXACT_TAY', readCardId: 'dao_1', questionsAsked: 1 }, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2);
+      add('QA-08', 'Thưởng Chốt Sớm Đọc Đích Danh: 1Q=+4, 2Q=+3, 3Q=+2', r1.mod === 4 && r2.mod === 3 && r3.mod === 2);
+      add('QA-09', 'Đọc Đích Danh sai vị trí → -2đ', rBad.mod === -2);
+
+      const pOk = computePlayerReadResult({ readMode: 'PRESENCE', readCardId: 'mat_2', questionsAsked: 2 }, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2);
+      const pNo = computePlayerReadResult({ readMode: 'PRESENCE', readCardId: 'khien_3', questionsAsked: 2 }, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2);
+      add('QA-10', 'Đọc Có Mặt: đúng +1đ / sai -1đ', pOk.mod === 1 && pNo.mod === -1);
+
+      // QA-11: Tier 1-2 Zero Random Noise (not triggered => 100% false)
+      const noNoiseOk =
+        !bossDeterministicTrigger('that_tha', 'compare_rank', 0, CARD_BY_ID.khien_3, CARD_BY_ID.dao_3, 1, null).triggered &&
+        !bossDeterministicTrigger('boi_toan', 'compare_rank', 0, CARD_BY_ID.khien_3, CARD_BY_ID.dao_3, 1, null).triggered &&
+        !bossDeterministicTrigger('dao_phu', 'rank_2', 0, CARD_BY_ID.khien_2, CARD_BY_ID.dao_2, 1, null).triggered &&
+        !bossDeterministicTrigger('say_ruou', 'rank_1', 0, CARD_BY_ID.khien_2, CARD_BY_ID.dao_2, 1, null).triggered &&
+        !bossDeterministicTrigger('phan_chieu', 'rank_1', 0, CARD_BY_ID.khien_2, CARD_BY_ID.dao_2, 1, null).triggered &&
+        !bossDeterministicTrigger('goa_den', 'suit_dao', 0, CARD_BY_ID.khien_2, CARD_BY_ID.mat_2, 1, null).triggered &&
+        !bossDeterministicTrigger('trao_tro', 'rank_1', 0, CARD_BY_ID.khien_2, CARD_BY_ID.mat_3, 1, null).triggered;
+      add('QA-11', 'Tầng 1–2: 0% nhiễu ngẫu nhiên khi không chạm tật', noNoiseOk);
+
+      // QA-12: Tier 1-2 Deterministic Trigger (triggered => 100% true)
+      const trigOk =
+        bossDeterministicTrigger('that_tha', 'rank_1', 0, CARD_BY_ID.khien_3, CARD_BY_ID.dao_1, 1, null).triggered &&
+        bossDeterministicTrigger('boi_toan', 'rank_1', 0, CARD_BY_ID.khien_3, CARD_BY_ID.dao_3, 1, null).triggered &&
+        bossDeterministicTrigger('dao_phu', 'rank_2', 0, CARD_BY_ID.khien_2, CARD_BY_ID.dao_3, 1, null).triggered &&
+        bossDeterministicTrigger('say_ruou', 'compare_suit', 0, CARD_BY_ID.khien_2, CARD_BY_ID.dao_2, 1, null).triggered &&
+        bossDeterministicTrigger('phan_chieu', 'compare_suit', 0, CARD_BY_ID.khien_2, CARD_BY_ID.dao_2, 1, null).triggered &&
+        bossDeterministicTrigger('goa_den', 'suit_dao', 0, CARD_BY_ID.khien_2, CARD_BY_ID.dao_2, 1, null).triggered &&
+        bossDeterministicTrigger('trao_tro', 'rank_1', 0, CARD_BY_ID.khien_2, CARD_BY_ID.mat_2, 1, null).triggered;
+      add('QA-12', 'Tầng 1–2: Chạm đúng tật → 100% kích hoạt dối', trigOk);
+
+      // QA-13: sieu_phan_xa Round 1 100% Truth & Round 2+ prevFirstCat snapshot
+      const spxOk =
+        !bossDeterministicTrigger('sieu_phan_xa', 'rank_1', 0, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2, 1, null).triggered &&
+        !bossDeterministicTrigger('sieu_phan_xa', 'rank_2', 1, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2, 1, null).triggered &&
+        bossDeterministicTrigger('sieu_phan_xa', 'compare_suit', 0, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2, 2, 'cmp').triggered &&
+        !bossDeterministicTrigger('sieu_phan_xa', 'rank_1', 0, CARD_BY_ID.dao_1, CARD_BY_ID.mat_2, 2, 'cmp').triggered;
+      add('QA-13', 'sieu_phan_xa: Vòng 1 thật 100%; Vòng 2+ theo prevFirstCat', spxOk);
+
+      // QA-14: bat_loi Iron Oath (cmp never lies)
+      const batOk =
+        !isHypothesisLogicallyValid('bat_loi', null, 1, null, [{ turnIdx: 0, qId: 'compare_rank', ans: '>' }], CARD_BY_ID.dao_1, CARD_BY_ID.mat_3) &&
+        isHypothesisLogicallyValid('bat_loi', null, 1, null, [{ turnIdx: 0, qId: 'compare_rank', ans: '<' }, { turnIdx: 1, qId: 'rank_1', ans: '2' }], CARD_BY_ID.dao_1, CARD_BY_ID.mat_3);
+      add('QA-14', 'bat_loi: Lời Thề Thép cấm dối câu So Sánh', batOk);
+
+      // QA-15: mu_sat_nhan Iron Oath (±1 shift only on rank/suit)
+      const muOk =
+        !isHypothesisLogicallyValid('mu_sat_nhan', null, 1, null, [{ turnIdx: 0, qId: 'rank_1', ans: '2' }], CARD_BY_ID.dao_2, CARD_BY_ID.mat_3) &&
+        isHypothesisLogicallyValid('mu_sat_nhan', null, 1, null, [{ turnIdx: 0, qId: 'rank_1', ans: '1' }], CARD_BY_ID.dao_2, CARD_BY_ID.mat_3);
+      add('QA-15', 'mu_sat_nhan: Lời Thề Thép cấm đảo 0↔2 (chỉ lệch ±1)', muOk);
+
+      // QA-16: phu_nhan Iron Oath (Turn 3 never lies)
+      const phuOk =
+        !isHypothesisLogicallyValid('phu_nhan', null, 1, null, [{ turnIdx: 2, qId: 'rank_1', ans: '0' }], CARD_BY_ID.dao_1, CARD_BY_ID.mat_3) &&
+        isHypothesisLogicallyValid('phu_nhan', null, 1, null, [{ turnIdx: 0, qId: 'rank_1', ans: '0' }, { turnIdx: 2, qId: 'rank_1', ans: '1' }], CARD_BY_ID.dao_1, CARD_BY_ID.mat_3);
+      add('QA-16', 'phu_nhan: Lời Thề Thép cấm dối Câu 3', phuOk);
+
+      // QA-17: Exact Logic Solver eliminates contradicted pairs cleanly
+      const visSample = ['dao_1', 'khien_1', 'mat_1'];
+      const histSample = [
+        { turnIdx: 0, qId: 'rank_1', ans: '0' },
+        { turnIdx: 1, qId: 'suit_dao', ans: '0' },
+        { turnIdx: 2, qId: 'suit_mat', ans: '0' }
+      ];
+      const solverRes = computeExactLogicDistribution(visSample, 'that_tha', null, 1, null, histSample);
+      add('QA-17', 'Bộ lọc Logic 100% giữ đúng cặp hợp lệ duy nhất', solverRes.validCount === 2, `valid=${solverRes.validCount}/30`);
+
+      // QA-18: Run structure (5 player fingers, 3 bosses 2/2/3)
+      add('QA-18', 'Cấu trúc Run 5 ngón thật & 3 Boss (2/2/3)', CONFIG.PLAYER_START_FINGERS === 5 && CONFIG.BOSS_FINGERS_BY_TIER[1] === 2 && CONFIG.BOSS_FINGERS_BY_TIER[2] === 2 && CONFIG.BOSS_FINGERS_BY_TIER[3] === 3);
+
+      return results;
+    }
+
+    function openQAChecklistModal() {
+      const results = runQASuite();
+      const passed = results.filter(r => r.pass).length;
+      const rowsHtml = results.map(r => `
+        <div class="flex items-center justify-between gap-2 text-xs bg-black/55 px-2.5 py-1.5 rounded border ${r.pass ? 'border-emerald-800/60' : 'border-red-600'}">
+          <div>
+            <span class="font-mono-code font-extrabold ${r.pass ? 'text-emerald-300' : 'text-red-400'}">[${r.id}]</span>
+            <span class="text-slate-200 ml-1">${r.name}</span>
+            ${r.info ? `<span class="text-[10px] text-slate-400 font-mono-code ml-1">(${r.info})</span>` : ''}
+          </div>
+          <span class="px-1.5 py-0.5 rounded font-mono-code text-[10px] font-black ${r.pass ? 'bg-emerald-950 text-emerald-300' : 'bg-red-950 text-red-300'}">${r.pass ? 'PASS' : 'FAIL'}</span>
+        </div>
+      `).join('');
+
+      showModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <div>
+              <div class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">KIỂM ĐỊNH LOGIC TỰ ĐỘNG — ÁN TRÁN v6.3</div>
+              <h3 class="text-base font-black text-white">KẾT QUẢ QA: ${passed}/${results.length} TEST CASE ĐẠT CHUẨN</h3>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-base px-2">✕</button>
+          </div>
+          <div class="dark-scroll max-h-[58vh] overflow-y-auto space-y-1.5 pr-1">${rowsHtml}</div>
+          <div class="pt-1 flex justify-end"><button onclick="closeModal()" class="btn-amber py-2 px-5 rounded-lg font-extrabold text-xs">ĐÓNG</button></div>
+        </div>
+      `);
+    }
+
+    /* =========================================================================
+       9. WINDOW ONLOAD BOOTSTRAP & MAIN ANIMATION LOOP
+       ========================================================================= */
+    window.onload = function () {
+      Scene3D.init();
+      startNewRun();
+      function animateLoop() {
+        requestAnimationFrame(animateLoop);
+        if (Scene3D.ready && Scene3D.clock) {
+          const dt = Math.min(Scene3D.clock.getDelta(), 0.05);
+          const elapsed = Scene3D.clock.getElapsedTime();
+          Scene3D.update(dt, elapsed);
+        }
+      }
+      animateLoop();
+    };
+  </script>
+</body>
+</html>
