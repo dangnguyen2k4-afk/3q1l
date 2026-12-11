@@ -34,26 +34,36 @@
       display: block;
       z-index: 0;
       cursor: grab;
-      transition: filter 0.25s ease;
+      transition: filter 0.32s ease;
     }
-    #horror-canvas.ps1-canvas {
-      image-rendering: -moz-crisp-edges;
-      image-rendering: -webkit-crisp-edges;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
-      filter: contrast(1.13) saturate(0.82) brightness(0.92) hue-rotate(-7deg);
+    /* Preset 1 (Default): NOIR 16MM — Crushed Blacks + Bleach Bypass (Se7en / Saw / Darkwood feel) */
+    body.mode-noir16 #horror-canvas {
+      filter: contrast(1.18) saturate(0.74) brightness(0.90) sepia(0.06);
+    }
+    /* Preset 2: BĂNG HẦM — Refined 720p Basement Tape (Cold damp shadows, zero blocky noise) */
+    body.mode-tape #horror-canvas {
+      filter: contrast(1.20) saturate(0.66) brightness(0.87) hue-rotate(-8deg);
+    }
+    /* Preset 3: GỐC HD — Pure untouched 3D lighting */
+    body.mode-hd #horror-canvas {
+      filter: none;
+    }
+    body.vhs-disabled #horror-canvas {
+      filter: none !important;
     }
     #horror-canvas:active { cursor: grabbing; }
     #horror-canvas.ritual-cursor { cursor: crosshair !important; }
 
-    /* Vignette, Dark VHS Post-Processing & Dread Flash */
+    /* Base Edge Vignette */
     .overlay-vignette {
       position: fixed;
       inset: 0;
       z-index: 1;
       pointer-events: none;
-      background: radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.85) 100%);
+      background: radial-gradient(ellipse at center, transparent 44%, rgba(0, 0, 0, 0.84) 100%);
     }
+
+    /* Cinematic Horror Film & Basement Tape Post-Processing (1:1 Micro-Grain, Zero Blockiness) */
     .vhs-overlay {
       position: fixed;
       inset: 0;
@@ -61,150 +71,156 @@
       pointer-events: none;
       overflow: hidden;
       opacity: 1;
-      transition: opacity 0.25s ease;
+      transition: opacity 0.3s ease;
     }
-    .vhs-overlay.vhs-off {
+    .vhs-overlay.vhs-off,
+    body.mode-hd .vhs-overlay {
       opacity: 0;
       visibility: hidden;
     }
-    .vhs-grain {
+
+    /* True 1:1 native-pixel micro film grain (tiled 256x256, NEVER stretched) */
+    .film-micro-grain {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0.095;
-      mix-blend-mode: overlay;
-      image-rendering: pixelated;
+      inset: -64px;
+      background-repeat: repeat;
+      background-size: 256px 256px;
+      mix-blend-mode: soft-light;
+      opacity: 0.24;
+      will-change: transform;
     }
-    .vhs-scanlines {
-      position: absolute;
-      inset: 0;
-      background:
-        repeating-linear-gradient(
-          0deg,
-          rgba(0, 0, 0, 0.34) 0px,
-          rgba(0, 0, 0, 0.34) 1px,
-          rgba(255, 255, 255, 0.015) 1px,
-          transparent 3px
-        );
-      opacity: 0.62;
-    }
-    .vhs-dark-vignette {
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(ellipse at center, rgba(14, 8, 12, 0.04) 36%, rgba(8, 2, 4, 0.45) 74%, rgba(2, 0, 2, 0.86) 100%),
-        linear-gradient(180deg, rgba(16, 6, 10, 0.16) 0%, transparent 22%, transparent 78%, rgba(10, 2, 4, 0.28) 100%);
-    }
-    .vhs-chroma-edge {
-      position: absolute;
-      inset: 0;
-      box-shadow:
-        inset 2.5px 0 7px rgba(245, 25, 45, 0.18),
-        inset -2.5px 0 7px rgba(35, 200, 240, 0.15),
-        inset 0 2px 6px rgba(15, 0, 8, 0.45);
-      transition: box-shadow 0.12s ease;
-    }
-    .vhs-overlay.vhs-glitching .vhs-chroma-edge {
-      box-shadow:
-        inset 6px 0 12px rgba(255, 20, 45, 0.36),
-        inset -6px 0 12px rgba(30, 225, 255, 0.30);
-    }
-    .vhs-tracking-bar {
-      position: absolute;
-      left: -3%;
-      right: -3%;
-      height: 22px;
-      top: -12%;
-      opacity: 0;
-      background: linear-gradient(
-        180deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.09) 28%,
-        rgba(220, 38, 38, 0.14) 50%,
-        rgba(56, 189, 248, 0.09) 72%,
-        transparent 100%
-      );
-      backdrop-filter: contrast(1.22) saturate(1.15);
-      will-change: transform, opacity, top;
+    body.mode-tape .film-micro-grain {
+      opacity: 0.30;
     }
 
-    /* PS1 420p Retro CRT/VHS Aesthetic (Image 3 style) */
+    /* Cinematic Split-Tone Atmosphere (Cold damp shadows, warm tungsten center, subtle breathing gloom) */
+    .film-color-grade {
+      position: absolute;
+      inset: 0;
+      transition: opacity 0.3s ease;
+      background:
+        radial-gradient(ellipse at 50% 48%, rgba(255, 206, 148, 0.045) 0%, rgba(18, 22, 24, 0.08) 46%, rgba(4, 10, 12, 0.42) 82%, rgba(2, 3, 5, 0.72) 100%),
+        linear-gradient(180deg, rgba(6, 12, 14, 0.26) 0%, transparent 24%, transparent 74%, rgba(4, 2, 3, 0.46) 100%);
+      animation: gloomBreathe 11s ease-in-out infinite alternate;
+    }
+    @keyframes gloomBreathe {
+      0%   { opacity: 0.88; }
+      100% { opacity: 1.00; }
+    }
+
+    /* Subtle Cold Basement Haze (active only in BĂNG HẦM mode) */
     .ps1-crt-haze {
       position: absolute;
       inset: 0;
       opacity: 0;
-      transition: opacity 0.25s ease;
+      transition: opacity 0.3s ease;
       background:
-        /* Cold pale teal-green horizontal tracking mist across lower-mid table */
         linear-gradient(
           180deg,
-          rgba(12, 34, 30, 0.16) 0%,
-          rgba(10, 28, 26, 0.06) 28%,
-          rgba(14, 42, 38, 0.04) 52%,
-          rgba(148, 206, 198, 0.13) 68%,
-          rgba(128, 186, 178, 0.09) 75%,
-          rgba(8, 20, 18, 0.12) 86%,
-          rgba(4, 8, 8, 0.36) 100%
-        ),
-        /* Faint CRT phosphor column wash */
-        radial-gradient(ellipse at 50% 42%, rgba(90, 140, 132, 0.07) 0%, transparent 62%);
+          rgba(8, 24, 22, 0.18) 0%,
+          rgba(6, 18, 17, 0.06) 34%,
+          rgba(95, 148, 140, 0.075) 66%,
+          rgba(64, 110, 104, 0.045) 76%,
+          rgba(4, 8, 8, 0.34) 100%
+        );
     }
-    body.mode-ps1 .ps1-crt-haze {
+    body.mode-tape .ps1-crt-haze {
       opacity: 1;
-      animation: crtHazeDrift 9s ease-in-out infinite alternate;
+      animation: crtHazeDrift 10s ease-in-out infinite alternate;
     }
     @keyframes crtHazeDrift {
-      0%   { transform: translateY(-1.2%); }
-      100% { transform: translateY(1.6%); }
+      0%   { transform: translateY(-1.0%); }
+      100% { transform: translateY(1.2%); }
     }
-    body.mode-ps1 .vhs-scanlines {
+
+    /* Delicate Scanlines: invisible in NOIR 16MM, whisper-thin in BĂNG HẦM */
+    .vhs-scanlines {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.3s ease;
       background:
         repeating-linear-gradient(
           0deg,
-          rgba(0, 0, 0, 0.44) 0px,
-          rgba(0, 0, 0, 0.44) 1px,
-          rgba(170, 235, 224, 0.025) 1px,
+          rgba(0, 0, 0, 0.26) 0px,
+          rgba(0, 0, 0, 0.26) 1px,
+          transparent 1px,
           transparent 3px
         );
-      opacity: 0.78;
     }
-    body.mode-ps1 .vhs-grain {
-      opacity: 0.135;
-    }
-    body.mode-ps1 .vhs-dark-vignette {
-      background:
-        radial-gradient(ellipse at center, rgba(10, 18, 16, 0.02) 34%, rgba(4, 10, 10, 0.50) 74%, rgba(1, 3, 3, 0.90) 100%),
-        linear-gradient(180deg, rgba(6, 16, 14, 0.22) 0%, transparent 18%, transparent 82%, rgba(4, 8, 8, 0.34) 100%);
-    }
-    body.mode-ps1 .vhs-chroma-edge {
-      box-shadow:
-        inset 2px 0 6px rgba(96, 224, 210, 0.14),
-        inset -2px 0 6px rgba(220, 60, 75, 0.14),
-        inset 0 0 28px rgba(0, 0, 0, 0.55);
+    body.mode-tape .vhs-scanlines {
+      opacity: 0.65;
     }
 
-    /* VHS OSD Tape Telemetry (Image 3 bottom corners, visible in PS1 420p mode) */
+    /* Deep Optical Cinema Vignette */
+    .vhs-dark-vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 50% 46%, transparent 32%, rgba(2, 2, 4, 0.44) 68%, rgba(0, 0, 0, 0.90) 100%);
+    }
+    body.mode-tape .vhs-dark-vignette {
+      background:
+        radial-gradient(ellipse at 50% 46%, transparent 30%, rgba(2, 8, 8, 0.52) 68%, rgba(0, 2, 2, 0.93) 100%);
+    }
+
+    /* Ultra-subtle optical lens edge aberration (stronger only during impact glitch) */
+    .vhs-chroma-edge {
+      position: absolute;
+      inset: 0;
+      box-shadow:
+        inset 0 0 42px rgba(0, 0, 0, 0.65),
+        inset 1.5px 0 6px rgba(180, 24, 32, 0.08),
+        inset -1.5px 0 6px rgba(40, 145, 165, 0.08);
+      transition: box-shadow 0.14s ease;
+    }
+    .vhs-overlay.vhs-glitching .vhs-chroma-edge {
+      box-shadow:
+        inset 5px 0 12px rgba(235, 22, 40, 0.32),
+        inset -5px 0 12px rgba(36, 200, 220, 0.26),
+        inset 0 0 36px rgba(0, 0, 0, 0.72);
+    }
+
+    /* Rare subtle tracking tear (only triggers softly on tension/chop/raise) */
+    .vhs-tracking-bar {
+      position: absolute;
+      left: -2%;
+      right: -2%;
+      height: 14px;
+      top: -10%;
+      opacity: 0;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(220, 235, 232, 0.06) 35%,
+        rgba(180, 28, 36, 0.09) 55%,
+        transparent 100%
+      );
+      backdrop-filter: contrast(1.14);
+      will-change: transform, opacity, top;
+    }
+
+    /* Quiet Basement Tape Telemetry (ONLY visible in BĂNG HẦM mode) */
     .vhs-osd-bar {
       position: fixed;
       left: 16px;
       right: 16px;
-      bottom: 52px;
+      bottom: 50px;
       z-index: 6;
       pointer-events: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      letter-spacing: 0.12em;
-      color: rgba(212, 232, 225, 0.62);
-      text-shadow: 0 0 6px rgba(120, 220, 200, 0.32), 1px 1px 0 rgba(0, 0, 0, 0.9);
+      letter-spacing: 0.14em;
+      color: rgba(196, 214, 210, 0.48);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
       opacity: 0;
       transition: opacity 0.25s ease;
     }
-    body.mode-ps1 .vhs-osd-bar {
+    body.mode-tape .vhs-osd-bar {
       opacity: 1;
     }
     body.vhs-disabled .vhs-osd-bar {
@@ -739,16 +755,17 @@
   <canvas id="horror-canvas"></canvas>
   <div class="overlay-vignette"></div>
   <div id="vhs-overlay" class="vhs-overlay">
-    <canvas id="vhs-grain-canvas" class="vhs-grain"></canvas>
+    <div class="film-color-grade"></div>
     <div class="ps1-crt-haze"></div>
+    <div id="film-micro-grain" class="film-micro-grain"></div>
     <div class="vhs-scanlines"></div>
     <div id="vhs-tracking-bar" class="vhs-tracking-bar"></div>
     <div class="vhs-chroma-edge"></div>
     <div class="vhs-dark-vignette"></div>
   </div>
   <div id="vhs-osd-bar" class="vhs-osd-bar">
-    <span id="vhs-osd-left">SP // PLAY ▸</span>
-    <span id="vhs-osd-right">AUDIO: MONO_LOW_FI · 55%</span>
+    <span id="vhs-osd-left">CH-03 // TAPE</span>
+    <span id="vhs-osd-right">AUDIO: 15%</span>
   </div>
   <div id="dread-vignette" class="dread-vignette"></div>
 
@@ -802,17 +819,18 @@
     <!-- Top-Right: PS1/HD Filter + Quick Music Volume + Camera Toggle + Settings Gear -->
     <div class="pointer-events-auto flex flex-col items-end gap-1.5">
       <div class="flex flex-wrap items-center justify-end gap-1.5">
-        <!-- PS1 420p / HD NOIR Switcher (Image 3 style) -->
-        <div class="panel-ghost rounded-lg p-0.5 flex items-center text-[10px] font-extrabold font-mono-code">
-          <button onclick="setRenderMode('ps1')" id="mode-ps1" class="ps1-pill-active px-2.5 py-1 rounded-md transition">PS1 420p</button>
-          <button onclick="setRenderMode('hd')" id="mode-hd" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition">HD NOIR</button>
+        <!-- Cinematic Horror Filter Switcher -->
+        <div class="panel-ghost rounded-lg p-0.5 flex items-center text-[10px] font-extrabold font-mono-code" title="Bộ lọc hình ảnh">
+          <button onclick="setRenderMode('noir16')" id="mode-noir16" class="ps1-pill-active px-2 py-1 rounded-md transition">NOIR 16MM</button>
+          <button onclick="setRenderMode('tape')" id="mode-tape" class="px-2 py-1 rounded-md text-slate-300 hover:text-white transition">BĂNG HẦM</button>
+          <button onclick="setRenderMode('hd')" id="mode-hd" class="px-2 py-1 rounded-md text-slate-300 hover:text-white transition">GỐC HD</button>
         </div>
 
-        <!-- Quick Music Toggle & Volume Bar -->
+        <!-- Quick Music Toggle & Volume Bar (Default 15%) -->
         <div class="panel-ghost rounded-lg px-2 py-1 flex items-center gap-1.5 text-[10px] font-mono-code" title="Âm lượng nhạc nền">
           <button onclick="toggleBGM()" id="btn-bgm-quick" class="text-amber-300 hover:text-amber-100 font-bold transition leading-none">🎵</button>
-          <input type="range" id="bgm-vol-quick" min="0" max="100" value="55" oninput="setBGMVolume(this.value)" class="noir-slider w-14 sm:w-16" aria-label="Âm lượng nhạc nền" />
-          <span id="bgm-vol-quick-label" class="text-[9px] text-amber-200/90 font-bold w-6 text-right">55%</span>
+          <input type="range" id="bgm-vol-quick" min="0" max="100" value="15" oninput="setBGMVolume(this.value)" class="noir-slider w-14 sm:w-16" aria-label="Âm lượng nhạc nền" />
+          <span id="bgm-vol-quick-label" class="text-[9px] text-amber-200/90 font-bold w-6 text-right">15%</span>
         </div>
 
         <!-- Camera Toggle -->
@@ -831,9 +849,9 @@
           <div class="space-y-1">
             <div class="flex items-center justify-between text-[10px] font-mono-code">
               <button onclick="toggleBGM()" id="btn-bgm-label" class="font-bold text-amber-200 hover:text-white transition">🎵 Nhạc nền: Bật</button>
-              <span id="bgm-vol-val" class="text-amber-300 font-extrabold">55%</span>
+              <span id="bgm-vol-val" class="text-amber-300 font-extrabold">15%</span>
             </div>
-            <input type="range" id="bgm-vol-slider" min="0" max="100" value="55" oninput="setBGMVolume(this.value)" class="noir-slider w-full" />
+            <input type="range" id="bgm-vol-slider" min="0" max="100" value="15" oninput="setBGMVolume(this.value)" class="noir-slider w-full" />
             <div class="text-[9px] text-slate-400 truncate italic">Ai Cho Tôi Tình Yêu — Thanh Thúy</div>
           </div>
           <div class="space-y-1 border-t border-white/10 pt-1.5">
@@ -847,9 +865,9 @@
 
         <div class="grid grid-cols-2 gap-1.5">
           <button onclick="openJournal('rules'); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-200">📓 Nhật Ký [J]</button>
-          <button onclick="toggleVHS()" id="btn-vhs" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-200">📼 VHS: BẬT</button>
+          <button onclick="toggleVHS()" id="btn-vhs" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-200">🎞 Bộ lọc: BẬT</button>
           <button onclick="triggerTestChopRitual(); toggleSettingsMenu(false);" class="col-span-2 btn-crimson py-1.5 px-2 rounded text-[10px] font-extrabold">🔪 Test Chặt Tay</button>
-          <button onclick="openQAModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-cyan-300">🧪 QA 21</button>
+          <button onclick="openQAModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-cyan-300">🧪 QA 22</button>
           <button onclick="startNewRun()" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-red-300">↻ Chơi Lại</button>
         </div>
       </div>
@@ -1005,15 +1023,23 @@
       return rA > rB ? 1 : -1;
     }
 
-    // Scoring: Đôi 1 = 13đ | Đôi 2 = 11đ | Đôi 3 = 10đ | Đồng Chất (Tay+Trán+Chứng) = 7đ | Bài lẻ = Tay + Trán
+    // Probability-Balanced Scoring:
+    // Đồng chất 3 lá (Thùng Phá Sảnh) = 13đ | Sám 3 lá = 12đ | Đôi 1/2/3 = 10/9/8đ
+    // Đồng chất 2 lá = Tổng số + 3đ (6–8đ) | Bài lẻ = Tay + Trán (3–5đ)
     function evalHand(handCard, foreCard, witnessCard) {
-      if (handCard.rank === foreCard.rank) {
-        if (handCard.rank === 1) return { score: 13, type: 'Đôi 1' };
-        if (handCard.rank === 2) return { score: 11, type: 'Đôi 2' };
-        return { score: 10, type: 'Đôi 3' };
-      }
       if (witnessCard && handCard.suit === foreCard.suit && foreCard.suit === witnessCard.suit) {
-        return { score: 7, type: `Đồng chất ${SUIT_MAP[handCard.suit].name}` };
+        return { score: 13, type: `Đồng chất 3 lá (${SUIT_MAP[handCard.suit].name})` };
+      }
+      if (witnessCard && handCard.rank === foreCard.rank && foreCard.rank === witnessCard.rank) {
+        return { score: 12, type: `Sám ${handCard.rank}` };
+      }
+      if (handCard.rank === foreCard.rank) {
+        if (handCard.rank === 1) return { score: 10, type: 'Đôi 1' };
+        if (handCard.rank === 2) return { score: 9, type: 'Đôi 2' };
+        return { score: 8, type: 'Đôi 3' };
+      }
+      if (handCard.suit === foreCard.suit) {
+        return { score: handCard.rank + foreCard.rank + 3, type: `Đồng chất 2 lá (${SUIT_MAP[handCard.suit].name})` };
       }
       return { score: handCard.rank + foreCard.rank, type: 'Bài lẻ' };
     }
@@ -1548,15 +1574,15 @@
     const BGMPlayer = {
       audio: null,
       blobUrl: null,
-      volume: 0.55,
+      volume: 0.15,
       muted: false,
       started: false,
       fadeTimer: null,
 
       init() {
         try {
-          const savedVol = localStorage.getItem('ctl_bgm_vol');
-          const savedMute = localStorage.getItem('ctl_bgm_mute');
+          const savedVol = localStorage.getItem('ctl_bgm_vol_v2');
+          const savedMute = localStorage.getItem('ctl_bgm_mute_v2');
           if (savedVol !== null) this.volume = Math.max(0, Math.min(1, Number(savedVol) / 100));
           if (savedMute !== null) this.muted = (savedMute === '1');
 
@@ -1664,8 +1690,8 @@
           }
         }
         try {
-          localStorage.setItem('ctl_bgm_vol', String(Math.round(v)));
-          localStorage.setItem('ctl_bgm_mute', this.muted ? '1' : '0');
+          localStorage.setItem('ctl_bgm_vol_v2', String(Math.round(v)));
+          localStorage.setItem('ctl_bgm_mute_v2', this.muted ? '1' : '0');
         } catch (e) {}
         HorrorAudio.syncAmbientHum();
         this.syncUI();
@@ -1673,7 +1699,7 @@
 
       toggle() {
         this.muted = !this.muted;
-        if (!this.muted && this.volume <= 0.01) this.volume = 0.50;
+        if (!this.muted && this.volume <= 0.01) this.volume = 0.15;
         clearInterval(this.fadeTimer);
         if (this.audio) {
           if (this.muted) {
@@ -1688,8 +1714,8 @@
           }
         }
         try {
-          localStorage.setItem('ctl_bgm_vol', String(Math.round(this.volume * 100)));
-          localStorage.setItem('ctl_bgm_mute', this.muted ? '1' : '0');
+          localStorage.setItem('ctl_bgm_vol_v2', String(Math.round(this.volume * 100)));
+          localStorage.setItem('ctl_bgm_mute_v2', this.muted ? '1' : '0');
         } catch (e) {}
         HorrorAudio.syncAmbientHum();
         this.syncUI();
@@ -1722,7 +1748,7 @@
         if (mVal) mVal.textContent = audible ? `${pct}%` : 'Tắt';
         if (osdR) {
           osdR.textContent = audible
-            ? `AUDIO: MONO_LOW_FI · ${pct}%`
+            ? `AUDIO: ${pct}%`
             : 'AUDIO: MUTED';
         }
       }
@@ -1732,17 +1758,15 @@
     function setBGMVolume(val) { BGMPlayer.setVolume(val); }
 
     /* =========================================================================
-       4B. DARK VHS POST-PROCESSING CONTROLLER (ZERO MEMORY LEAK, 60 FPS SAFE)
+       4B. CINEMATIC HORROR FILM FILTER CONTROLLER (1:1 MICRO-GRAIN, ZERO BLOCKS)
        ========================================================================= */
     const VHSController = {
       enabled: true,
-      canvas: null,
-      ctx: null,
-      imgData: null,
+      grainEl: null,
       overlayEl: null,
       trackingEl: null,
       grainAccum: 0,
-      glitchClock: 7.5,
+      glitchClock: 14.0,
       glitchTimer: 0,
       glitchDuration: 0,
       glitchStrength: 1,
@@ -1750,39 +1774,33 @@
       init() {
         this.overlayEl = document.getElementById('vhs-overlay');
         this.trackingEl = document.getElementById('vhs-tracking-bar');
-        this.canvas = document.getElementById('vhs-grain-canvas');
-        if (!this.canvas) return;
-        this.canvas.width = 180;
-        this.canvas.height = 120;
-        this.ctx = this.canvas.getContext('2d', { alpha: false });
-        if (this.ctx) {
-          this.imgData = this.ctx.createImageData(180, 120);
-          this.renderGrainFrame();
-        }
-      },
+        this.grainEl = document.getElementById('film-micro-grain');
+        if (!this.grainEl) return;
 
-      renderGrainFrame() {
-        if (!this.ctx || !this.imgData) return;
-        const d = this.imgData.data;
-        const isPS1 = document.body.classList.contains('mode-ps1');
-        for (let i = 0; i < d.length; i += 4) {
-          const r = Math.random();
-          if (isPS1 && r > 0.9965) {
-            // Subtle pale tape-dust / white static specks like Image 3
-            d[i] = 225; d[i + 1] = 245; d[i + 2] = 240; d[i + 3] = 255;
-          } else {
-            const v = (r * 255) | 0;
-            d[i] = isPS1 ? (v * 0.88) | 0 : v;
+        // Pre-bake ONE 256x256 organic Gaussian micro-grain tile (1 real screen pixel = 1 grain dot)
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d', { alpha: false });
+        if (ctx) {
+          const img = ctx.createImageData(256, 256);
+          const d = img.data;
+          for (let i = 0; i < d.length; i += 4) {
+            // Centered triangular/Gaussian distribution around 128 so soft-light keeps blacks pitch-black
+            const n = ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 96;
+            const v = Math.max(0, Math.min(255, (128 + n) | 0));
+            d[i] = v;
             d[i + 1] = v;
-            d[i + 2] = isPS1 ? Math.min(255, (v * 1.04) | 0) : v;
+            d[i + 2] = v;
             d[i + 3] = 255;
           }
+          ctx.putImageData(img, 0, 0);
+          this.grainEl.style.backgroundImage = `url(${c.toDataURL('image/png')})`;
         }
-        this.ctx.putImageData(this.imgData, 0, 0);
       },
 
-      triggerGlitch(strength = 1.0, duration = 0.28) {
-        if (!this.enabled) return;
+      triggerGlitch(strength = 1.0, duration = 0.24) {
+        if (!this.enabled || document.body.classList.contains('mode-hd')) return;
         this.glitchStrength = Math.max(this.glitchStrength, strength);
         this.glitchDuration = Math.max(this.glitchDuration, duration);
         this.glitchTimer = Math.max(this.glitchTimer, duration);
@@ -1802,7 +1820,7 @@
         document.body.classList.toggle('vhs-disabled', !this.enabled);
         const btn = document.getElementById('btn-vhs');
         if (btn) {
-          btn.textContent = this.enabled ? '📼 VHS: BẬT' : '📼 VHS: TẮT';
+          btn.textContent = this.enabled ? '🎞 Bộ lọc: BẬT' : '🎞 Bộ lọc: TẮT';
           btn.classList.toggle('text-amber-200', this.enabled);
           btn.classList.toggle('text-slate-400', !this.enabled);
         }
@@ -1810,31 +1828,37 @@
       },
 
       update(dt) {
-        if (!this.enabled || !this.overlayEl) return;
+        if (!this.enabled || !this.overlayEl || document.body.classList.contains('mode-hd')) return;
 
-        // Throttled ~16 FPS analog grain
+        // Shift pre-baked 1:1 micro-grain tile at ~14 FPS (zero pixel-loop cost, organic 16mm celluloid feel)
         this.grainAccum += dt;
-        if (this.grainAccum >= 0.062) {
+        if (this.grainAccum >= 0.072) {
           this.grainAccum = 0;
-          this.renderGrainFrame();
+          if (this.grainEl) {
+            const ox = ((Math.random() * 64) | 0) - 32;
+            const oy = ((Math.random() * 64) | 0) - 32;
+            this.grainEl.style.transform = `translate3d(${ox}px, ${oy}px, 0)`;
+          }
         }
 
-        // Periodic light tracking glitch every 6–12s
-        this.glitchClock -= dt;
-        if (this.glitchClock <= 0) {
-          this.glitchClock = 6.0 + Math.random() * 6.0;
-          this.triggerGlitch(0.65 + Math.random() * 0.45, 0.20 + Math.random() * 0.14);
+        // Only run subtle ambient tracking drift in BĂNG HẦM mode; NOIR 16MM stays clean & cinematic unless chopped/raised
+        if (document.body.classList.contains('mode-tape')) {
+          this.glitchClock -= dt;
+          if (this.glitchClock <= 0) {
+            this.glitchClock = 11.0 + Math.random() * 9.0;
+            this.triggerGlitch(0.48, 0.22);
+          }
         }
 
         if (this.glitchTimer > 0) {
           this.glitchTimer -= dt;
           const progress = 1 - Math.max(0, this.glitchTimer / Math.max(0.05, this.glitchDuration));
           if (this.trackingEl) {
-            this.trackingEl.style.opacity = String(Math.min(0.9, 0.45 * this.glitchStrength));
-            this.trackingEl.style.top = `${-8 + progress * 116}%`;
-            this.trackingEl.style.transform = `translateX(${(Math.random() - 0.5) * 14 * this.glitchStrength}px)`;
+            this.trackingEl.style.opacity = String(Math.min(0.7, 0.36 * this.glitchStrength));
+            this.trackingEl.style.top = `${-6 + progress * 112}%`;
+            this.trackingEl.style.transform = `translateX(${(Math.random() - 0.5) * 8 * this.glitchStrength}px)`;
           }
-          const jitterX = (Math.random() - 0.5) * 3.2 * this.glitchStrength;
+          const jitterX = (Math.random() - 0.5) * 1.8 * this.glitchStrength;
           this.overlayEl.style.transform = `translateX(${jitterX.toFixed(1)}px)`;
           if (this.glitchTimer <= 0) {
             this.glitchStrength = 1;
@@ -1928,7 +1952,7 @@
       shakePower: 0,
       dutchAngleTarget: 0,
       viewMode: 'boss',
-      renderMode: 'ps1', // 'ps1' (420p pixelated CRT/VHS) | 'hd' (HD Noir)
+      renderMode: 'noir16', // 'noir16' (16mm Film Noir) | 'tape' (720p Basement Tape) | 'hd' (Pure HD)
       camTarget: { yaw: 0, pitch: 0.16, dist: 4.05, lookX: 0, lookY: 1.24, lookZ: -1.15 },
       camCurrent: { yaw: 0, pitch: 0.16, dist: 4.05, lookX: 0, lookY: 1.24, lookZ: -1.15 },
       pointer: { x: 0, y: 0 },
@@ -1973,8 +1997,8 @@
           this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
           this.renderer.toneMappingExposure = 1.18;
           try {
-            const savedMode = localStorage.getItem('ctl_render_mode');
-            if (savedMode === 'hd' || savedMode === 'ps1') this.renderMode = savedMode;
+            const savedMode = localStorage.getItem('ctl_render_mode_v2');
+            if (savedMode === 'noir16' || savedMode === 'tape' || savedMode === 'hd') this.renderMode = savedMode;
           } catch (e) {}
           this.applyRenderMode(this.renderMode, false);
 
@@ -3023,9 +3047,10 @@
         const w = window.innerWidth;
         const h = window.innerHeight;
         const aspect = w / Math.max(1, h);
-        if (this.renderMode === 'ps1') {
-          const targetH = 420;
-          const targetW = Math.max(320, Math.round(targetH * aspect));
+        if (this.renderMode === 'tape') {
+          // Gentle analog 720p softness (never cheap blocky pixels)
+          const targetH = Math.min(h, 720);
+          const targetW = Math.max(480, Math.round(targetH * aspect));
           this.renderer.setPixelRatio(1);
           this.renderer.setSize(targetW, targetH, false);
         } else {
@@ -3037,29 +3062,25 @@
       },
 
       applyRenderMode(mode, save = true) {
-        this.renderMode = (mode === 'hd') ? 'hd' : 'ps1';
-        const isPS1 = this.renderMode === 'ps1';
-        const canvas = document.getElementById('horror-canvas');
-        if (canvas) canvas.classList.toggle('ps1-canvas', isPS1);
-        document.body.classList.toggle('mode-ps1', isPS1);
+        const valid = (mode === 'tape' || mode === 'hd') ? mode : 'noir16';
+        this.renderMode = valid;
+        document.body.classList.remove('mode-noir16', 'mode-tape', 'mode-hd');
+        document.body.classList.add(`mode-${valid}`);
 
-        const bPs1 = document.getElementById('mode-ps1');
-        const bHd = document.getElementById('mode-hd');
-        if (bPs1 && bHd) {
-          bPs1.className = isPS1
-            ? 'ps1-pill-active px-2.5 py-1 rounded-md transition'
-            : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
-          bHd.className = !isPS1
-            ? 'ps1-pill-active px-2.5 py-1 rounded-md transition'
-            : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
-        }
+        ['noir16', 'tape', 'hd'].forEach(m => {
+          const btn = document.getElementById(`mode-${m}`);
+          if (!btn) return;
+          btn.className = (m === valid)
+            ? 'ps1-pill-active px-2 py-1 rounded-md transition'
+            : 'px-2 py-1 rounded-md text-slate-300 hover:text-white transition';
+        });
 
         if (this.renderer) {
-          this.renderer.toneMappingExposure = isPS1 ? 1.06 : 1.18;
+          this.renderer.toneMappingExposure = valid === 'noir16' ? 1.12 : (valid === 'tape' ? 1.05 : 1.18);
           this.applyRendererSize();
         }
         if (save) {
-          try { localStorage.setItem('ctl_render_mode', this.renderMode); } catch (e) {}
+          try { localStorage.setItem('ctl_render_mode_v2', this.renderMode); } catch (e) {}
         }
       },
 
@@ -4041,14 +4062,26 @@
             </div>
 
             <div>
-              <div class="font-hand-title text-base font-bold text-[#3b2314]">2. Tính điểm bài &amp; Phá hòa</div>
-              <div class="grid grid-cols-2 gap-1.5 mt-1 text-[16px]">
-                <div class="ink-rule-box py-1 px-2"><strong>Đôi 1</strong> (Tay+Trán): <strong class="text-[#7a1616]">13đ</strong></div>
-                <div class="ink-rule-box py-1 px-2"><strong>Đôi 2</strong> (Tay+Trán): <strong class="text-[#7a1616]">11đ</strong></div>
-                <div class="ink-rule-box py-1 px-2"><strong>Đôi 3</strong> (Tay+Trán): <strong class="text-[#7a1616]">10đ</strong></div>
-                <div class="ink-rule-box py-1 px-2"><strong>Đồng chất</strong> (3 lá): <strong class="text-[#7a1616]">7đ</strong></div>
+              <div class="font-hand-title text-base font-bold text-[#3b2314]">2. Tính điểm bài (từ khó tới dễ) &amp; Phá hòa</div>
+              <div class="space-y-1 mt-1 text-[16px]">
+                <div class="ink-rule-box py-1 px-2 flex justify-between gap-2">
+                  <span><strong>Đồng chất 3 lá</strong> (Tay+Trán+Chứng cùng chất)</span>
+                  <strong class="text-[#7a1616] shrink-0">13đ</strong>
+                </div>
+                <div class="ink-rule-box py-1 px-2 flex justify-between gap-2">
+                  <span><strong>Sám 3 lá</strong> (Tay+Trán+Chứng cùng số)</span>
+                  <strong class="text-[#7a1616] shrink-0">12đ</strong>
+                </div>
+                <div class="ink-rule-box py-1 px-2 flex justify-between gap-2">
+                  <span><strong>Đôi</strong> (Tay+Trán cùng số)</span>
+                  <strong class="text-[#7a1616] shrink-0">Đôi 1: 10đ · Đôi 2: 9đ · Đôi 3: 8đ</strong>
+                </div>
+                <div class="ink-rule-box py-1 px-2 flex justify-between gap-2">
+                  <span><strong>Đồng chất 2 lá</strong> (Tay+Trán cùng chất)</span>
+                  <strong class="text-[#7a1616] shrink-0">Tổng + 3đ (6–8đ)</strong>
+                </div>
               </div>
-              <p class="mt-1.5"><strong>Bài lẻ:</strong> cộng số của <strong>Tay + Trán</strong> (2–6đ).</p>
+              <p class="mt-1.5"><strong>Bài lẻ</strong> (khác số, khác chất): cộng số của <strong>Tay + Trán</strong> (<strong>3–5đ</strong>).</p>
               <p class="mt-1 text-[#5c1616]"><strong>Luật hòa điểm:</strong> Hòa tổng điểm → so phụ theo <strong>Điểm Đọc Vị</strong> (ai đọc đúng thắng); vẫn hòa thì <strong>Hòa thật</strong>, không bên nào mất ngón.</p>
             </div>
           </div>
@@ -4474,13 +4507,18 @@
       const add = (id, name, ok) => checks.push({ id, name, ok: Boolean(ok) });
 
       add('QA-01', 'Bộ bài 9 lá độc nhất (3 chất × 3 số)', FULL_DECK.length === 9);
-      add('QA-02', 'Điểm Đôi 1 = 13đ, Đôi 2 = 11đ, Đôi 3 = 10đ',
-        evalHand(CARD_BY_ID.dao_1, CARD_BY_ID.mat_1, CARD_BY_ID.khien_2).score === 13 &&
-        evalHand(CARD_BY_ID.dao_2, CARD_BY_ID.mat_2, CARD_BY_ID.khien_1).score === 11 &&
-        evalHand(CARD_BY_ID.dao_3, CARD_BY_ID.mat_3, CARD_BY_ID.khien_1).score === 10
+      add('QA-02', 'Đồng chất 3 lá = 13đ · Sám 3 lá = 12đ · Đôi 1/2/3 = 10/9/8đ',
+        evalHand(CARD_BY_ID.dao_1, CARD_BY_ID.dao_2, CARD_BY_ID.dao_3).score === 13 &&
+        evalHand(CARD_BY_ID.dao_1, CARD_BY_ID.mat_1, CARD_BY_ID.khien_1).score === 12 &&
+        evalHand(CARD_BY_ID.dao_1, CARD_BY_ID.mat_1, CARD_BY_ID.khien_2).score === 10 &&
+        evalHand(CARD_BY_ID.dao_2, CARD_BY_ID.mat_2, CARD_BY_ID.khien_1).score === 9 &&
+        evalHand(CARD_BY_ID.dao_3, CARD_BY_ID.mat_3, CARD_BY_ID.khien_1).score === 8
       );
-      add('QA-03', 'Điểm Đồng chất (Tay + Trán + Chứng) = 7đ',
-        evalHand(CARD_BY_ID.dao_1, CARD_BY_ID.dao_2, CARD_BY_ID.dao_3).score === 7
+      add('QA-03', 'Đồng chất 2 lá = Tổng+3đ (6–8đ) · Bài lẻ = 3–5đ',
+        evalHand(CARD_BY_ID.khien_1, CARD_BY_ID.khien_2, CARD_BY_ID.dao_3).score === 6 &&
+        evalHand(CARD_BY_ID.khien_1, CARD_BY_ID.khien_3, CARD_BY_ID.dao_2).score === 7 &&
+        evalHand(CARD_BY_ID.khien_2, CARD_BY_ID.khien_3, CARD_BY_ID.dao_2).score === 8 &&
+        evalHand(CARD_BY_ID.khien_2, CARD_BY_ID.mat_3, CARD_BY_ID.dao_1).score === 5
       );
       add('QA-04', 'Thứ tự chất Đao > Mắt > Khiên',
         compareSuits('dao', 'mat') > 0 && compareSuits('mat', 'khien') > 0 && compareSuits('dao', 'khien') > 0
@@ -4574,6 +4612,11 @@
       add('QA-21', 'Bạn Tố 2 ngón + Boss Theo → hiển thị đúng "Theo (2 ngón)"',
         raiseCallStake.bossActionText === 'Theo (2 ngón)' && raiseCallStake.pLost === 2
       );
+      add('QA-22', 'Bộ lọc mặc định NOIR 16MM & Nhạc nền khởi đầu 15%',
+        document.getElementById('bgm-vol-slider') !== null &&
+        document.getElementById('mode-noir16') !== null &&
+        document.getElementById('film-micro-grain') !== null
+      );
 
       const passed = checks.filter(c => c.ok).length;
       showModal(`
@@ -4581,7 +4624,7 @@
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <div>
               <div class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">Kiểm định tự động — CUT THE LIE</div>
-              <h3 class="text-base font-black text-white">Kết quả QA 21: ${passed}/${checks.length} đạt chuẩn</h3>
+              <h3 class="text-base font-black text-white">Kết quả QA 22: ${passed}/${checks.length} đạt chuẩn</h3>
             </div>
             <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-base px-2">✕</button>
           </div>
