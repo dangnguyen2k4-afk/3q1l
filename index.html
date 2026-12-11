@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3 QUEST 1 LIES</title>
+  <title>3 QUEST 1 LIES v6.4 — Luật Cứng 100% Logic</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -294,7 +294,7 @@
   <!-- 4. CINEMATIC SUBTITLE & CENTER ALERT -->
   <div class="fixed bottom-24 left-1/2 -translate-x-1/2 z-10 w-full max-w-2xl px-4 flex flex-col items-center gap-1.5 pointer-events-none">
     <div id="center-alert" class="hidden px-3.5 py-1 rounded-full bg-red-950/90 border border-red-400/80 text-red-100 font-mono-code text-[11px] font-extrabold shadow-2xl"></div>
-    <div id="boss-speech-box" class="hidden boss-subtitle w-full text-center px-6 py-1.5 text-xs sm:text-[13px] text-red-100/95 italic tracking-wide font-medium"></div>
+    <div id="boss-speech-box" class="hidden boss-subtitle w-full text-center px-6 py-1.5 text-xs sm:text-[13px] text-red-100/95 tracking-wide font-medium"></div>
   </div>
 
   <!-- 5. LEFT COLLAPSIBLE EDGE DRAWER: BOSS PROFILE & TRANSCRIPT -->
@@ -2785,11 +2785,14 @@
       G.questionsAsked += 1;
 
       Scene3D.triggerStare(1.1);
-      showBossSpeech(`"${Q_BY_ID[qId].short} — ${formatAnswer(qId, ans)}."`);
       if (Math.random() < 0.30) Scene3D.triggerFlicker(0.32);
 
-      if (G.questionsAsked >= 3) enterVerdictPhase(false);
-      else renderAll();
+      if (G.questionsAsked >= 3) {
+        enterVerdictPhase(false);
+      } else {
+        showBossSpeech(`Câu ${turnIdx + 1} (${Q_BY_ID[qId].short}): "${formatAnswer(qId, ans)}."`);
+        renderAll();
+      }
     }
 
     function enterVerdictPhase(isEarly) {
@@ -2798,12 +2801,17 @@
       HorrorAudio.playHeartbeat();
       document.getElementById('bottom-dock').classList.remove('tucked');
       const bonus = getExactReadReward(G.questionsAsked);
+      const lastEntry = G.ledger[G.ledger.length - 1];
+      const lastQuote = lastEntry
+        ? `Câu ${lastEntry.turnIdx + 1} (${Q_BY_ID[lastEntry.qId].short}): "${formatAnswer(lastEntry.qId, lastEntry.ans)}."`
+        : '';
+
       if (isEarly) {
         Scene3D.triggerStare(2.0);
-        showBossSpeech(`"Mới hỏi ${G.questionsAsked} câu đã dám chốt sớm ăn +${bonus}đ? Tự tin đấy..."`);
+        showBossSpeech(lastQuote, `Chốt sớm sau ${G.questionsAsked} câu (+${bonus}đ nếu đúng đích danh) — Chọn Đọc Vị & Mức Cược bên dưới.`);
         showCenterAlert(`⚡ CHỐT SỚM SAU ${G.questionsAsked} CÂU — ĐỌC ĐÍCH DANH ĐÚNG +${bonus}Đ!`);
       } else {
-        showBossSpeech('"Hết 3 câu hỏi rồi. Chốt Đọc Vị và Mức Cược của ngươi đi..."');
+        showBossSpeech(lastQuote, 'Hết 3 câu hỏi — Chốt Đọc Vị & Mức Cược bên dưới.');
         showCenterAlert('🔪 PHA PHÁN QUYẾT — CHỌN ĐỌC VỊ & MỨC CƯỢC');
       }
       renderAll();
@@ -2812,6 +2820,10 @@
     function backToAsking() {
       if (G.phase !== 'VERDICT_PICK' || G.questionsAsked >= 3) return;
       G.phase = 'PLAYER_ASK';
+      const lastEntry = G.ledger[G.ledger.length - 1];
+      if (lastEntry) {
+        showBossSpeech(`Câu ${lastEntry.turnIdx + 1} (${Q_BY_ID[lastEntry.qId].short}): "${formatAnswer(lastEntry.qId, lastEntry.ans)}."`);
+      }
       renderAll();
     }
 
@@ -2979,7 +2991,7 @@
           nextBtnHtml = `<button onclick="startNewRun()" class="btn-crimson py-2.5 px-6 rounded-xl font-extrabold text-sm">☠ MẤT HẾT 5 NGÓN — CHƠI LẠI TỪ ĐẦU</button>`;
         } else if (G.bossFingers <= 0) {
           if (G.stageIdx >= G.runBosses.length - 1) {
-            nextBtnHtml = `<button onclick="startNewRun()" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">👑 PHÁ ĐẢO ÁN TRÁN v6.3 (CÒN ${G.playerFingers}/5 NGÓN) — CHƠI LẠI</button>`;
+            nextBtnHtml = `<button onclick="startNewRun()" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">👑 PHÁ ĐẢO 3 QUEST 1 LIES (CÒN ${G.playerFingers}/5 NGÓN) — CHƠI LẠI</button>`;
           } else {
             nextBtnHtml = `<button onclick="closeModal(); startStage(${G.stageIdx + 1});" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">🔪 HẠ GỤC ${boss.name.toUpperCase()} — TIẾN TỚI TRẬN ${G.stageIdx + 2}/${G.runBosses.length} →</button>`;
           }
@@ -3182,8 +3194,22 @@
         ` : '';
 
         const backBtn = G.questionsAsked < 3 ? `<button onclick="backToAsking()" class="btn-dark py-1 px-2.5 rounded-lg text-[10px] font-bold shrink-0">← Hỏi</button>` : '';
+        const ledgerStrip = G.ledger.length > 0 ? `
+          <div class="flex flex-wrap items-center gap-1 pb-1 border-b border-white/10 text-[10px] font-mono-code">
+            ${G.ledger.map(e => {
+              const shortQ = {
+                rank_1: 'Số 1?', rank_2: 'Số 2?', rank_3: 'Số 3?',
+                suit_dao: 'Đao?', suit_khien: 'Khiên?', suit_mat: 'Mắt?',
+                compare_rank: 'So SỐ?', compare_suit: 'So CHẤT?'
+              }[e.qId] || Q_BY_ID[e.qId].short;
+              return `<span class="px-2 py-0.5 rounded bg-black/80 border border-amber-500/35 text-slate-200"><strong class="text-amber-300">C${e.turnIdx + 1}</strong> ${shortQ} → <strong class="text-white">${formatAnswer(e.qId, e.ans)}</strong></span>`;
+            }).join('')}
+          </div>
+        ` : '';
+
         box.innerHTML = `
           <div class="space-y-1.5">
+            ${ledgerStrip}
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <div class="flex flex-wrap items-center gap-1">
                 <button onclick="setReadMode('PASS')" class="px-2 py-1 rounded text-[10px] font-extrabold border border-slate-600 bg-black/75 ${G.readMode === 'PASS' ? 'btn-amber-active' : ''}">Bỏ qua</button>
@@ -3261,9 +3287,16 @@
       renderActionConsole();
     }
 
-    function showBossSpeech(text) {
+    function showBossSpeech(text, subNote = '') {
       const el = document.getElementById('boss-speech-box');
-      el.textContent = text;
+      if (subNote) {
+        el.innerHTML = `
+          <div class="italic text-red-100">${text}</div>
+          <div class="not-italic text-[11px] text-amber-300/95 font-mono-code mt-0.5">${subNote}</div>
+        `;
+      } else {
+        el.innerHTML = `<div class="italic">${text}</div>`;
+      }
       el.classList.remove('hidden');
     }
     function showCenterAlert(text) {
@@ -3287,7 +3320,7 @@
       showModal(`
         <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <h3 class="text-base font-black text-amber-300">LUẬT CHƠI — ÁN TRÁN v6.3 (LUẬT CỨNG 100% LOGIC)</h3>
+            <h3 class="text-base font-black text-amber-300">LUẬT CHƠI — 3 QUEST 1 LIES (LUẬT CỨNG 100% LOGIC)</h3>
             <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-base px-2">✕</button>
           </div>
           <p><strong class="text-white">1. Bộ bài 9 lá độc nhất &amp; 4 Lá Ngoài Ván:</strong> 3 Chất <strong>Đao (🗡) / Khiên (🛡) / Mắt (👁)</strong> × Số <code>1, 2, 3</code>. Rê chuột lên các lá bài 3D trên bàn để soi rõ. Trong 6 lá ẩn, có <strong>2 lá ở Trán Bạn / Tay Boss</strong> và <strong>4 lá ngoài ván</strong>.</p>
@@ -3427,7 +3460,7 @@
         <div class="space-y-3">
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <div>
-              <div class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">KIỂM ĐỊNH LOGIC TỰ ĐỘNG — ÁN TRÁN v6.3</div>
+              <div class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">KIỂM ĐỊNH LOGIC TỰ ĐỘNG — 3 QUEST 1 LIES</div>
               <h3 class="text-base font-black text-white">KẾT QUẢ QA: ${passed}/${results.length} TEST CASE ĐẠT CHUẨN</h3>
             </div>
             <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-base px-2">✕</button>
