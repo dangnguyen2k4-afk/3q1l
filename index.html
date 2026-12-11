@@ -8,7 +8,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Playfair+Display:ital,wght@0,700;0,900;1,500;1,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Mali:ital,wght@0,500;0,700;1,500;1,700&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,700;0,900;1,500;1,700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -38,13 +38,87 @@
     #horror-canvas:active { cursor: grabbing; }
     #horror-canvas.ritual-cursor { cursor: crosshair !important; }
 
-    /* Vignette & Dread Flash */
+    /* Vignette, Dark VHS Post-Processing & Dread Flash */
     .overlay-vignette {
       position: fixed;
       inset: 0;
       z-index: 1;
       pointer-events: none;
       background: radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.85) 100%);
+    }
+    .vhs-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+    .vhs-overlay.vhs-off {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .vhs-grain {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.095;
+      mix-blend-mode: overlay;
+      image-rendering: pixelated;
+    }
+    .vhs-scanlines {
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.34) 0px,
+          rgba(0, 0, 0, 0.34) 1px,
+          rgba(255, 255, 255, 0.015) 1px,
+          transparent 3px
+        );
+      opacity: 0.62;
+    }
+    .vhs-dark-vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at center, rgba(14, 8, 12, 0.04) 36%, rgba(8, 2, 4, 0.45) 74%, rgba(2, 0, 2, 0.86) 100%),
+        linear-gradient(180deg, rgba(16, 6, 10, 0.16) 0%, transparent 22%, transparent 78%, rgba(10, 2, 4, 0.28) 100%);
+    }
+    .vhs-chroma-edge {
+      position: absolute;
+      inset: 0;
+      box-shadow:
+        inset 2.5px 0 7px rgba(245, 25, 45, 0.18),
+        inset -2.5px 0 7px rgba(35, 200, 240, 0.15),
+        inset 0 2px 6px rgba(15, 0, 8, 0.45);
+      transition: box-shadow 0.12s ease;
+    }
+    .vhs-overlay.vhs-glitching .vhs-chroma-edge {
+      box-shadow:
+        inset 6px 0 12px rgba(255, 20, 45, 0.36),
+        inset -6px 0 12px rgba(30, 225, 255, 0.30);
+    }
+    .vhs-tracking-bar {
+      position: absolute;
+      left: -3%;
+      right: -3%;
+      height: 22px;
+      top: -12%;
+      opacity: 0;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.09) 28%,
+        rgba(220, 38, 38, 0.14) 50%,
+        rgba(56, 189, 248, 0.09) 72%,
+        transparent 100%
+      );
+      backdrop-filter: contrast(1.22) saturate(1.15);
+      will-change: transform, opacity, top;
     }
     @keyframes dreadPulse {
       0%, 100% { opacity: 0; }
@@ -55,7 +129,7 @@
     .dread-vignette {
       position: fixed;
       inset: 0;
-      z-index: 2;
+      z-index: 4;
       pointer-events: none;
       background: radial-gradient(circle at center, transparent 28%, rgba(170, 8, 14, 0.92) 100%);
       opacity: 0;
@@ -92,7 +166,7 @@
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    /* Weathered Leather & Dark Parchment Journal */
+    /* Title Shell (kept dark noir for title card) */
     .journal-shell {
       background:
         radial-gradient(circle at 18% 12%, rgba(120, 62, 28, 0.14), transparent 55%),
@@ -103,17 +177,283 @@
         inset 0 0 42px rgba(0, 0, 0, 0.78),
         0 24px 64px rgba(0, 0, 0, 0.95);
     }
-    .journal-page {
+
+    /* Authentic Old Paper Open Book Journal */
+    .font-hand-title { font-family: 'Mali', 'Caveat', cursive; }
+    .font-hand-note  { font-family: 'Mali', cursive; }
+    .font-hand-body  { font-family: 'Patrick Hand', cursive; }
+
+    #journal-overlay {
+      opacity: 0;
+      transition: opacity 0.24s ease;
+    }
+    #journal-overlay.book-visible {
+      opacity: 1;
+    }
+    .book-stage {
+      position: relative;
+      width: 100%;
+      max-width: 1020px;
+      transform: translateY(72px) scale(0.92) rotateX(10deg);
+      transform-origin: bottom center;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+      opacity: 0;
+      padding-right: 36px;
+    }
+    #journal-overlay.book-visible .book-stage {
+      transform: translateY(0) scale(1) rotateX(0deg);
+      opacity: 1;
+    }
+    .book-leather-cover {
+      position: relative;
       background:
+        radial-gradient(circle at 20% 20%, rgba(92, 52, 28, 0.35), transparent 55%),
+        linear-gradient(145deg, #351f14 0%, #22130c 52%, #160b07 100%);
+      border: 2px solid #4a2d1d;
+      border-radius: 14px;
+      padding: 12px 14px 14px 14px;
+      box-shadow:
+        0 28px 72px rgba(0, 0, 0, 0.96),
+        inset 0 0 24px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(206, 158, 108, 0.22);
+    }
+    .book-spread {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #d8c49e;
+      box-shadow:
+        -5px 3px 0 -1px #cbb48b,
+        -9px 5px 0 -2px #b69d73,
+        5px 3px 0 -1px #cbb48b,
+        9px 5px 0 -2px #b69d73,
+        0 10px 26px rgba(0, 0, 0, 0.65);
+    }
+    .book-page {
+      position: relative;
+      height: min(76vh, 620px);
+      overflow-y: auto;
+      padding: 24px 26px 26px 26px;
+      color: #1e1712;
+      font-family: 'Patrick Hand', cursive;
+      font-size: 18px;
+      line-height: 1.55;
+      background-color: #e7dac0;
+      background-image:
+        radial-gradient(ellipse at 14% 12%, rgba(112, 68, 32, 0.16) 0%, transparent 46%),
+        radial-gradient(ellipse at 88% 86%, rgba(108, 22, 18, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 76% 18%, rgba(124, 92, 52, 0.10) 0%, transparent 34%),
         repeating-linear-gradient(
           180deg,
           transparent 0px,
-          transparent 27px,
-          rgba(196, 160, 116, 0.05) 28px
+          transparent 28px,
+          rgba(104, 74, 42, 0.14) 29px
         ),
-        rgba(26, 20, 15, 0.85);
-      border: 1px solid rgba(176, 136, 88, 0.24);
+        linear-gradient(90deg, #d7c39c 0%, #e9ddc3 10%, #e7dac0 88%, #d2bc95 100%);
     }
+    .book-page::before {
+      content: "";
+      position: sticky;
+      top: 0;
+      display: block;
+      height: 0;
+      pointer-events: none;
+    }
+    .book-page-left {
+      border-right: 1px solid rgba(74, 48, 24, 0.28);
+      box-shadow:
+        inset -26px 0 30px -14px rgba(48, 28, 12, 0.42),
+        inset 12px 0 22px -12px rgba(72, 46, 20, 0.28),
+        inset 0 12px 20px -14px rgba(72, 46, 20, 0.25),
+        inset 0 -14px 22px -14px rgba(72, 46, 20, 0.30);
+    }
+    .book-page-right {
+      box-shadow:
+        inset 26px 0 30px -14px rgba(48, 28, 12, 0.44),
+        inset -12px 0 22px -12px rgba(72, 46, 20, 0.28),
+        inset 0 12px 20px -14px rgba(72, 46, 20, 0.25),
+        inset 0 -14px 22px -14px rgba(72, 46, 20, 0.30);
+    }
+    .book-paper-grain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.24;
+      mix-blend-mode: multiply;
+      z-index: 2;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    }
+    .book-spine-crease {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 14px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 3;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(38, 20, 8, 0.30) 42%,
+        rgba(20, 10, 4, 0.56) 50%,
+        rgba(38, 20, 8, 0.30) 58%,
+        transparent 100%
+      );
+    }
+    .book-blood-stain {
+      position: absolute;
+      width: 96px;
+      height: 78px;
+      right: 12px;
+      bottom: 10px;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 45% 55%, rgba(116, 16, 16, 0.22) 0%, rgba(116, 16, 16, 0.10) 46%, transparent 72%),
+        radial-gradient(circle at 72% 32%, rgba(92, 12, 14, 0.18) 0%, transparent 48%);
+      border-radius: 50%;
+      filter: blur(1px);
+    }
+    .book-page-content {
+      position: relative;
+      z-index: 4;
+      animation: pageFadeIn 0.18s ease-out;
+    }
+    @keyframes pageFadeIn {
+      from { opacity: 0.25; transform: translateY(3px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .book-page::-webkit-scrollbar { width: 6px; }
+    .book-page::-webkit-scrollbar-track { background: rgba(110, 82, 48, 0.12); }
+    .book-page::-webkit-scrollbar-thumb { background: rgba(102, 68, 38, 0.45); border-radius: 3px; }
+    .book-page::-webkit-scrollbar-thumb:hover { background: rgba(122, 22, 22, 0.65); }
+
+    /* Right-Edge Protruding Bookmark Tabs */
+    .book-tabs {
+      position: absolute;
+      top: 38px;
+      right: -2px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 8;
+    }
+    .book-tab-btn {
+      width: 44px;
+      padding: 14px 6px;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      border-radius: 0 8px 8px 0;
+      font-family: 'Mali', cursive;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      border: 1.5px solid rgba(68, 42, 22, 0.55);
+      border-left: 0;
+      box-shadow: 4px 3px 10px rgba(0, 0, 0, 0.55);
+      transition: transform 0.16s ease, filter 0.16s ease;
+      cursor: pointer;
+    }
+    .book-tab-btn:hover {
+      transform: translateX(4px);
+      filter: brightness(1.06);
+    }
+    .book-tab-btn.active {
+      transform: translateX(8px);
+      box-shadow: 6px 4px 14px rgba(0, 0, 0, 0.72);
+    }
+    .book-tab-rules { background: linear-gradient(180deg, #d7b87a 0%, #be9856 100%); color: #2b1a0d; }
+    .book-tab-boss  { background: linear-gradient(180deg, #b85d52 0%, #8f372e 100%); color: #fdf4e7; }
+    .book-tab-log   { background: linear-gradient(180deg, #9ca69a 0%, #758276 100%); color: #1a211b; }
+
+    /* Ink Stamps on Old Paper */
+    .paper-stamp-lie {
+      border: 2px solid #8c1818;
+      color: #8c1818;
+      background: rgba(140, 24, 24, 0.09);
+      transform: rotate(-4deg);
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+    .paper-stamp-truth {
+      border: 2px solid #4b5563;
+      color: #374151;
+      background: rgba(55, 65, 81, 0.08);
+      transform: rotate(2.5deg);
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+    .ink-rule-box {
+      background: rgba(114, 78, 40, 0.12);
+      border: 1.5px dashed rgba(94, 52, 24, 0.55);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .ink-warning-box {
+      background: rgba(122, 22, 22, 0.07);
+      border-left: 3.5px solid #7a1616;
+      padding: 8px 12px;
+      border-radius: 0 6px 6px 0;
+    }
+    .ink-divider {
+      border: 0;
+      border-top: 1.5px dashed rgba(96, 66, 36, 0.36);
+      margin: 10px 0;
+    }
+    .book-close-strap {
+      background: linear-gradient(180deg, #542d1a 0%, #31170c 100%);
+      color: #f3e3c6;
+      border: 1px solid rgba(214, 174, 118, 0.55);
+      font-family: 'Mali', cursive;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+      transition: all 0.15s ease;
+    }
+    .book-close-strap:hover {
+      background: linear-gradient(180deg, #7a241b 0%, #4d130e 100%);
+      color: #fff;
+    }
+
+    @media (max-width: 859px) {
+      .book-stage { padding-right: 0; padding-top: 38px; }
+      .book-spread { grid-template-columns: 1fr; }
+      .book-page { height: auto; max-height: 70vh; padding: 18px 18px; font-size: 17px; }
+      .book-page-left { border-right: 0; border-bottom: 1.5px dashed rgba(74, 48, 24, 0.32); }
+      .book-spine-crease { display: none; }
+      .book-tabs {
+        top: 0;
+        left: 16px;
+        right: auto;
+        flex-direction: row;
+        gap: 6px;
+      }
+      .book-tab-btn {
+        width: auto;
+        writing-mode: horizontal-tb;
+        padding: 7px 12px;
+        border-radius: 8px 8px 0 0;
+        border: 1.5px solid rgba(68, 42, 22, 0.55);
+        border-bottom: 0;
+      }
+      .book-tab-btn:hover, .book-tab-btn.active { transform: translateY(-3px); }
+    }
+
+    /* Showdown modal stamps */
     .stamp-lie {
       border: 1.5px solid #dc2626;
       color: #fca5a5;
@@ -135,25 +475,30 @@
       background: linear-gradient(90deg, transparent 0%, rgba(10, 4, 6, 0.82) 16%, rgba(10, 4, 6, 0.82) 84%, transparent 100%);
     }
 
-    /* Left Journal Edge Tab */
-    .left-edge-tab {
+    /* Subtle Diegetic Bottom-Left Journal Hint */
+    .journal-pocket-hint {
       position: fixed;
-      left: 0;
-      top: 50%;
-      transform: translateY(-50%);
-      writing-mode: vertical-rl;
-      text-orientation: mixed;
-      z-index: 25;
-      background: linear-gradient(180deg, #271b13 0%, #150e0a 100%);
-      border: 1px solid rgba(194, 146, 88, 0.52);
-      border-left: 0;
-      box-shadow: 6px 0 22px rgba(0, 0, 0, 0.85);
+      left: 14px;
+      bottom: 14px;
+      z-index: 22;
+      background: rgba(20, 13, 9, 0.78);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(196, 150, 92, 0.44);
+      color: #e7d2ae;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
       transition: all 0.18s ease;
+      cursor: pointer;
     }
-    .left-edge-tab:hover {
-      padding-left: 10px;
+    .journal-pocket-hint:hover {
       border-color: #fbbf24;
       color: #fef3c7;
+      transform: translateY(-2px);
+      background: rgba(38, 22, 13, 0.92);
     }
 
     /* Right Scratchpad Drawer */
@@ -264,6 +609,13 @@
   <!-- 3D WEBGL CANVAS -->
   <canvas id="horror-canvas"></canvas>
   <div class="overlay-vignette"></div>
+  <div id="vhs-overlay" class="vhs-overlay">
+    <canvas id="vhs-grain-canvas" class="vhs-grain"></canvas>
+    <div class="vhs-scanlines"></div>
+    <div id="vhs-tracking-bar" class="vhs-tracking-bar"></div>
+    <div class="vhs-chroma-edge"></div>
+    <div class="vhs-dark-vignette"></div>
+  </div>
   <div id="dread-vignette" class="dread-vignette"></div>
 
   <!-- TITLE OVERLAY ON FIRST LOAD -->
@@ -328,8 +680,9 @@
         <div class="grid grid-cols-2 gap-1.5">
           <button onclick="toggleAudio()" id="btn-audio" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold">🔊 Âm thanh: Bật</button>
           <button onclick="openJournal('rules'); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-200">📓 Nhật Ký [J]</button>
+          <button onclick="toggleVHS()" id="btn-vhs" class="col-span-2 btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-amber-200">📼 Lớp phủ VHS: BẬT</button>
           <button onclick="triggerTestChopRitual(); toggleSettingsMenu(false);" class="col-span-2 btn-crimson py-1.5 px-2 rounded text-[10px] font-extrabold">🔪 Test Chặt Tay</button>
-          <button onclick="openQAModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-cyan-300">🧪 QA 18</button>
+          <button onclick="openQAModal(); toggleSettingsMenu(false);" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-cyan-300">🧪 QA 21</button>
           <button onclick="startNewRun()" class="btn-dark py-1.5 px-2 rounded text-[10px] font-bold text-red-300">↻ Chơi Lại</button>
         </div>
       </div>
@@ -358,9 +711,9 @@
     <div id="boss-speech-box" class="hidden boss-subtitle w-full text-center px-6 py-1.5 text-xs sm:text-[13px] text-red-100/95 tracking-wide font-medium"></div>
   </div>
 
-  <!-- 5. LEFT EDGE TAB: PREVIOUS VICTIM'S JOURNAL -->
-  <button onclick="openJournal('boss')" class="left-edge-tab rounded-r-xl px-2 py-4 text-[10px] font-extrabold tracking-widest text-amber-300 cursor-pointer">
-    📓 NHẬT KÝ [J]
+  <!-- 5. SUBTLE BOTTOM-LEFT DIEGETIC JOURNAL HINT -->
+  <button id="journal-pocket-hint" onclick="openJournal('boss')" title="Nhìn xuống và rút Nhật Ký từ gầm bàn (J)" class="journal-pocket-hint">
+    📓 [J] Rút Nhật Ký
   </button>
 
   <!-- 6. RIGHT COLLAPSIBLE EDGE DRAWER: 2-ROW x 9-CARD SCRATCHPAD -->
@@ -406,28 +759,31 @@
     <div id="action-console" class="pt-2"></div>
   </div>
 
-  <!-- 8. JOURNAL MODAL (3-PAGE SURVIVOR'S NOTEBOOK) -->
-  <div id="journal-overlay" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-3 sm:p-5" onclick="if(event.target===this) closeJournal()">
-    <div class="journal-shell rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-4 sm:px-6 pt-4 pb-3 border-b border-amber-900/50 flex flex-wrap items-center justify-between gap-2 bg-black/35">
-        <div>
-          <div class="text-[9px] font-mono-code uppercase tracking-[0.25em] text-amber-500/90 font-bold">Sổ tay nạn nhân trước để lại</div>
-          <h3 class="font-journal text-lg sm:text-xl font-bold text-amber-100">NHẬT KÝ — CUT THE LIE</h3>
+  <!-- 8. AUTHENTIC OLD PAPER 2-PAGE SURVIVOR'S BOOK -->
+  <div id="journal-overlay" class="fixed inset-0 bg-black/72 backdrop-blur-[2px] hidden items-center justify-center z-50 p-3 sm:p-6" onclick="if(event.target===this) closeJournal()">
+    <div class="book-stage">
+      <!-- 3 Protruding Paper Bookmark Tabs -->
+      <div class="book-tabs">
+        <button onclick="switchJournalTab('rules')" id="jtab-rules" class="book-tab-btn book-tab-rules">Luật Bàn</button>
+        <button onclick="switchJournalTab('boss')" id="jtab-boss" class="book-tab-btn book-tab-boss">Kẻ Đối Diện</button>
+        <button onclick="switchJournalTab('log')" id="jtab-log" class="book-tab-btn book-tab-log">Đối Thoại</button>
+      </div>
+
+      <div class="book-leather-cover">
+        <div class="flex items-center justify-between px-1 pb-2">
+          <div class="font-hand-title text-xs sm:text-sm font-bold text-amber-200/90 tracking-wide">
+            📓 Nhật ký nạn nhân trước — <span class="text-amber-400">CUT THE LIE</span>
+          </div>
+          <button onclick="closeJournal()" class="book-close-strap cursor-pointer">↓ Cất sổ [Esc]</button>
         </div>
-        <button onclick="closeJournal()" class="text-stone-400 hover:text-white text-base font-bold px-2 py-1 rounded hover:bg-white/5">✕</button>
+
+        <div class="book-spread">
+          <div class="book-paper-grain"></div>
+          <div class="book-spine-crease"></div>
+          <div id="journal-page-left" class="book-page book-page-left"></div>
+          <div id="journal-page-right" class="book-page book-page-right"></div>
+        </div>
       </div>
-      <div class="px-4 sm:px-6 pt-2.5 flex items-center gap-1.5 border-b border-amber-900/40 bg-black/25">
-        <button onclick="switchJournalTab('rules')" id="jtab-rules" class="px-3.5 py-2 rounded-t-lg text-xs font-extrabold border border-b-0 transition">
-          1. Luật Bàn
-        </button>
-        <button onclick="switchJournalTab('boss')" id="jtab-boss" class="px-3.5 py-2 rounded-t-lg text-xs font-extrabold border border-b-0 transition">
-          2. Kẻ Đối Diện
-        </button>
-        <button onclick="switchJournalTab('log')" id="jtab-log" class="px-3.5 py-2 rounded-t-lg text-xs font-extrabold border border-b-0 transition">
-          3. Nhật Ký Đối Thoại
-        </button>
-      </div>
-      <div id="journal-body" class="p-4 sm:p-6 overflow-y-auto dark-scroll flex-1"></div>
     </div>
   </div>
 
@@ -495,26 +851,19 @@
       return { score: handCard.rank + foreCard.rank, type: 'Bài lẻ' };
     }
 
-    // Tie-breaker: Trán rank -> Trán suit (Đao > Mắt > Khiên) -> Tay rank -> Tay suit
-    function compareWithTieBreak(pFinal, bFinal, pHand, pFore, bHand, bFore) {
+    // Tie-breaker: 1. Total Score -> 2. Read Bonus -> 3. True Push (0 fingers lost)
+    function compareWithTieBreak(pFinal, bFinal, pReadBonus = 0, bReadBonus = 0) {
       if (pFinal !== bFinal) {
-        return { winner: pFinal > bFinal ? 'player' : 'boss', tieBreak: null };
+        return { winner: pFinal > bFinal ? 'player' : 'boss', tieBreak: null, isPush: false };
       }
-      if (pFore.rank !== bFore.rank) {
-        return { winner: pFore.rank > bFore.rank ? 'player' : 'boss', tieBreak: `Số lá Trán (${pFore.rank} vs ${bFore.rank})` };
+      if (pReadBonus !== bReadBonus) {
+        return {
+          winner: pReadBonus > bReadBonus ? 'player' : 'boss',
+          tieBreak: 'Điểm Đọc Vị',
+          isPush: false
+        };
       }
-      const fs = compareSuits(pFore.suit, bFore.suit);
-      if (fs !== 0) {
-        return { winner: fs > 0 ? 'player' : 'boss', tieBreak: `Chất lá Trán (${SUIT_MAP[pFore.suit].name} vs ${SUIT_MAP[bFore.suit].name})` };
-      }
-      if (pHand.rank !== bHand.rank) {
-        return { winner: pHand.rank > bHand.rank ? 'player' : 'boss', tieBreak: `Số lá Tay (${pHand.rank} vs ${bHand.rank})` };
-      }
-      const hs = compareSuits(pHand.suit, bHand.suit);
-      if (hs !== 0) {
-        return { winner: hs > 0 ? 'player' : 'boss', tieBreak: `Chất lá Tay (${SUIT_MAP[pHand.suit].name} vs ${SUIT_MAP[bHand.suit].name})` };
-      }
-      return { winner: pHand.id > bHand.id ? 'player' : 'boss', tieBreak: 'Định danh' };
+      return { winner: 'push', tieBreak: null, isPush: true };
     }
 
     // 8 Questions about (Trán Bạn, Tay Địch)
@@ -767,8 +1116,9 @@
           total += 1;
           const pScore = evalHand(pHand, pFore, witness).score;
           const bScore = evalHand(bHand, bFore, witness).score;
-          const cmp = compareWithTieBreak(pScore, bScore, pHand, pFore, bHand, bFore);
+          const cmp = compareWithTieBreak(pScore, bScore, 0, 0);
           if (cmp.winner === 'boss') wins += 1;
+          else if (cmp.isPush) wins += 0.5;
         }
       }
       return total > 0 ? wins / total : 0.5;
@@ -984,6 +1334,117 @@
     }
 
     /* =========================================================================
+       4B. DARK VHS POST-PROCESSING CONTROLLER (ZERO MEMORY LEAK, 60 FPS SAFE)
+       ========================================================================= */
+    const VHSController = {
+      enabled: true,
+      canvas: null,
+      ctx: null,
+      imgData: null,
+      overlayEl: null,
+      trackingEl: null,
+      grainAccum: 0,
+      glitchClock: 7.5,
+      glitchTimer: 0,
+      glitchDuration: 0,
+      glitchStrength: 1,
+
+      init() {
+        this.overlayEl = document.getElementById('vhs-overlay');
+        this.trackingEl = document.getElementById('vhs-tracking-bar');
+        this.canvas = document.getElementById('vhs-grain-canvas');
+        if (!this.canvas) return;
+        this.canvas.width = 180;
+        this.canvas.height = 120;
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
+        if (this.ctx) {
+          this.imgData = this.ctx.createImageData(180, 120);
+          this.renderGrainFrame();
+        }
+      },
+
+      renderGrainFrame() {
+        if (!this.ctx || !this.imgData) return;
+        const d = this.imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = (Math.random() * 255) | 0;
+          d[i] = v;
+          d[i + 1] = v;
+          d[i + 2] = v;
+          d[i + 3] = 255;
+        }
+        this.ctx.putImageData(this.imgData, 0, 0);
+      },
+
+      triggerGlitch(strength = 1.0, duration = 0.28) {
+        if (!this.enabled) return;
+        this.glitchStrength = Math.max(this.glitchStrength, strength);
+        this.glitchDuration = Math.max(this.glitchDuration, duration);
+        this.glitchTimer = Math.max(this.glitchTimer, duration);
+        if (this.overlayEl) this.overlayEl.classList.add('vhs-glitching');
+      },
+
+      setEnabled(on) {
+        this.enabled = Boolean(on);
+        if (this.overlayEl) {
+          this.overlayEl.classList.toggle('vhs-off', !this.enabled);
+          if (!this.enabled) {
+            this.overlayEl.classList.remove('vhs-glitching');
+            this.overlayEl.style.transform = '';
+            if (this.trackingEl) this.trackingEl.style.opacity = '0';
+          }
+        }
+        const btn = document.getElementById('btn-vhs');
+        if (btn) {
+          btn.textContent = this.enabled ? '📼 Lớp phủ VHS: BẬT' : '📼 Lớp phủ VHS: TẮT';
+          btn.classList.toggle('text-amber-200', this.enabled);
+          btn.classList.toggle('text-slate-400', !this.enabled);
+        }
+      },
+
+      update(dt) {
+        if (!this.enabled || !this.overlayEl) return;
+
+        // Throttled ~16 FPS analog grain
+        this.grainAccum += dt;
+        if (this.grainAccum >= 0.062) {
+          this.grainAccum = 0;
+          this.renderGrainFrame();
+        }
+
+        // Periodic light tracking glitch every 6–12s
+        this.glitchClock -= dt;
+        if (this.glitchClock <= 0) {
+          this.glitchClock = 6.0 + Math.random() * 6.0;
+          this.triggerGlitch(0.65 + Math.random() * 0.45, 0.20 + Math.random() * 0.14);
+        }
+
+        if (this.glitchTimer > 0) {
+          this.glitchTimer -= dt;
+          const progress = 1 - Math.max(0, this.glitchTimer / Math.max(0.05, this.glitchDuration));
+          if (this.trackingEl) {
+            this.trackingEl.style.opacity = String(Math.min(0.9, 0.45 * this.glitchStrength));
+            this.trackingEl.style.top = `${-8 + progress * 116}%`;
+            this.trackingEl.style.transform = `translateX(${(Math.random() - 0.5) * 14 * this.glitchStrength}px)`;
+          }
+          const jitterX = (Math.random() - 0.5) * 3.2 * this.glitchStrength;
+          this.overlayEl.style.transform = `translateX(${jitterX.toFixed(1)}px)`;
+          if (this.glitchTimer <= 0) {
+            this.glitchStrength = 1;
+            this.glitchDuration = 0;
+            this.overlayEl.classList.remove('vhs-glitching');
+            this.overlayEl.style.transform = '';
+            if (this.trackingEl) this.trackingEl.style.opacity = '0';
+          }
+        }
+      }
+    };
+
+    function toggleVHS() {
+      VHSController.setEnabled(!VHSController.enabled);
+    }
+
+    /* =========================================================================
        5. 3D WEBGL SCENE, ANATOMICAL HANDS & CLEAVER RITUAL (THREE.JS r128)
        ========================================================================= */
     const Scene3D = {
@@ -1060,11 +1521,31 @@
       shakePower: 0,
       dutchAngleTarget: 0,
       viewMode: 'boss',
-      camTarget: { yaw: 0, pitch: 0.16, dist: 4.05, lookY: 1.24, lookZ: -1.15 },
-      camCurrent: { yaw: 0, pitch: 0.16, dist: 4.05, lookY: 1.24, lookZ: -1.15 },
+      camTarget: { yaw: 0, pitch: 0.16, dist: 4.05, lookX: 0, lookY: 1.24, lookZ: -1.15 },
+      camCurrent: { yaw: 0, pitch: 0.16, dist: 4.05, lookX: 0, lookY: 1.24, lookZ: -1.15 },
       pointer: { x: 0, y: 0 },
       isDragging: false,
       dragStart: { x: 0, y: 0 },
+      dragMoved: 0,
+
+      // Diegetic 3D stashed notebook (under table / coat-pocket lower-left)
+      journal3DGroup: null,
+      journalHitMesh: null,
+      journalCoverMat: null,
+      journalHovered: false,
+      journalRestPos: new THREE.Vector3(-2.05, 0.05, 1.15),
+      journalRestRot: new THREE.Euler(0.32, 0.42, -0.14),
+      journalRaisedPos: new THREE.Vector3(-0.68, 0.88, 1.72),
+      journalRaisedRot: new THREE.Euler(-0.42, 0.16, 0.02),
+      journalAnim: {
+        state: 'CLOSED', // CLOSED | OPENING | OPEN | CLOSING
+        t: 0,
+        duration: 0.30,
+        prevViewMode: 'boss',
+        prevCamTarget: null,
+        onOpened: null,
+        onClosed: null
+      },
 
       init() {
         try {
@@ -1091,6 +1572,7 @@
           this.buildTableAndDeskLamp();
           this.buildPlayerBodyAndAnatomicalHand();
           this.buildRightHandAndCleaver();
+          this.buildDiegeticJournal();
           this.buildKillerBoss();
           this.buildDust();
           this.bindControls();
@@ -1652,6 +2134,104 @@
         this.scene.add(this.rightHandCleaverGroup);
       },
 
+      buildDiegeticJournal() {
+        const leatherTex = this.makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#2d190f';
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 160; i++) {
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(72, 42, 22, 0.22)' : 'rgba(14, 7, 4, 0.28)';
+            ctx.beginPath();
+            ctx.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 16, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = 'rgba(190, 146, 86, 0.38)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(18, 18, w - 36, h - 36);
+          ctx.fillStyle = 'rgba(210, 168, 108, 0.52)';
+          ctx.font = 'bold 24px serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('NHẬT KÝ', w / 2, h * 0.45);
+          ctx.font = 'italic 16px serif';
+          ctx.fillText('3Q · 1L', w / 2, h * 0.58);
+        });
+
+        this.journal3DGroup = new THREE.Group();
+        this.journal3DGroup.position.copy(this.journalRestPos);
+        this.journal3DGroup.rotation.copy(this.journalRestRot);
+
+        this.journalCoverMat = new THREE.MeshStandardMaterial({
+          map: leatherTex,
+          color: 0xffffff,
+          roughness: 0.78,
+          metalness: 0.08,
+          emissive: new THREE.Color(0x000000),
+          emissiveIntensity: 0
+        });
+        const pageBlockMat = new THREE.MeshStandardMaterial({ color: 0xdccaa5, roughness: 0.88 });
+        const spineMat = new THREE.MeshStandardMaterial({ color: 0x1e0f08, roughness: 0.82 });
+        const ribbonMat = new THREE.MeshStandardMaterial({ color: 0x8f1419, roughness: 0.55 });
+
+        const topCover = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.016, 0.62), this.journalCoverMat);
+        topCover.position.y = 0.042;
+        topCover.castShadow = true;
+        const botCover = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.016, 0.62), this.journalCoverMat);
+        botCover.position.y = -0.042;
+        botCover.castShadow = true;
+        const pages = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.070, 0.58), pageBlockMat);
+        pages.position.set(0.012, 0, 0);
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.10, 0.625), spineMat);
+        spine.position.set(-0.222, 0, 0);
+        const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.005, 0.18), ribbonMat);
+        ribbon.position.set(0.08, -0.01, 0.34);
+        ribbon.rotation.y = 0.18;
+
+        // Slightly larger invisible hitbox for effortless picking
+        this.journalHitMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.58, 0.24, 0.76),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        this.journalHitMesh.userData = { isJournal: true };
+
+        this.journal3DGroup.add(topCover, botCover, pages, spine, ribbon, this.journalHitMesh);
+        this.scene.add(this.journal3DGroup);
+      },
+
+      beginOpenJournal(onOpened) {
+        if (!this.ready || this.ritual.active) {
+          if (onOpened) onOpened();
+          return;
+        }
+        if (this.journalAnim.state === 'OPENING' || this.journalAnim.state === 'OPEN') return;
+        this.journalAnim.prevViewMode = this.viewMode;
+        this.journalAnim.prevCamTarget = { ...this.camTarget };
+        this.journalAnim.state = 'OPENING';
+        this.journalAnim.t = 0;
+        this.journalAnim.onOpened = onOpened || null;
+        this.journalHovered = false;
+
+        // Pitch camera down toward lower-left table edge / coat pocket
+        this.camTarget = { yaw: -0.14, pitch: 0.58, dist: 2.75, lookX: -1.42, lookY: -0.06, lookZ: 1.22 };
+      },
+
+      beginCloseJournal(onClosed) {
+        if (!this.ready) {
+          if (onClosed) onClosed();
+          return;
+        }
+        if (this.journalAnim.state === 'CLOSED' || this.journalAnim.state === 'CLOSING') return;
+        this.journalAnim.state = 'CLOSING';
+        this.journalAnim.t = 0;
+        this.journalAnim.onClosed = onClosed || null;
+
+        // Restore exact previous camera view (Boss or Hand & Table)
+        if (this.journalAnim.prevCamTarget) {
+          this.viewMode = this.journalAnim.prevViewMode;
+          this.camTarget = { ...this.journalAnim.prevCamTarget };
+        } else {
+          this.setCameraView(this.journalAnim.prevViewMode || 'boss');
+        }
+      },
+
       buildKillerBoss() {
         this.bossRoot = new THREE.Group();
         this.bossRoot.position.set(0, 0.0, -2.35);
@@ -1874,6 +2454,9 @@
         document.getElementById('horror-canvas').classList.add('ritual-cursor');
         document.getElementById('bottom-dock').classList.add('ritual-hidden');
         document.getElementById('ritual-banner').classList.remove('hidden');
+        const pHint = document.getElementById('journal-pocket-hint');
+        if (pHint) pHint.classList.add('hidden');
+        VHSController.triggerGlitch(1.2, 0.32);
         this.updateRitualBanner();
       },
 
@@ -1922,6 +2505,7 @@
         this.redFlashTimer = 0.85;
         const vig = document.getElementById('dread-vignette');
         vig.classList.remove('pulsing'); void vig.offsetWidth; vig.classList.add('pulsing');
+        VHSController.triggerGlitch(2.0, 0.45);
 
         this.spawnBloodFountain(cutWorld);
         this.spawnPermanentBloodDecals(cutWorld);
@@ -1952,6 +2536,8 @@
         document.getElementById('horror-canvas').classList.remove('ritual-cursor');
         document.getElementById('bottom-dock').classList.remove('ritual-hidden');
         document.getElementById('ritual-banner').classList.add('hidden');
+        const pHint = document.getElementById('journal-pocket-hint');
+        if (pHint) pHint.classList.remove('hidden');
         this.setCameraView('boss');
 
         const cb = this.ritual.onComplete;
@@ -2030,8 +2616,8 @@
           bHand.className = mode === 'hand' ? 'px-2.5 py-1 rounded-md bg-red-900/90 text-white transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
         }
         this.camTarget = mode === 'hand'
-          ? { yaw: -0.18, pitch: 0.62, dist: 2.35, lookY: 0.16, lookZ: 0.72 }
-          : { yaw: 0, pitch: 0.16, dist: 4.05, lookY: 1.24, lookZ: -1.15 };
+          ? { yaw: -0.18, pitch: 0.62, dist: 2.35, lookX: -1.18, lookY: 0.16, lookZ: 0.72 }
+          : { yaw: 0, pitch: 0.16, dist: 4.05, lookX: 0, lookY: 1.24, lookZ: -1.15 };
       },
 
       buildDust() {
@@ -2050,7 +2636,7 @@
 
       triggerFlicker(dur = 0.6) { this.deskFlickerTimer = Math.max(this.deskFlickerTimer, dur); HorrorAudio.playFlicker(); },
       triggerStare(dur = 2.0) { this.stareTimer = Math.max(this.stareTimer, dur); },
-      triggerRaiseCue() { this.shakePower = Math.max(this.shakePower, 0.07); this.redFlashTimer = Math.max(this.redFlashTimer, 0.65); HorrorAudio.playHeartbeat(); },
+      triggerRaiseCue() { this.shakePower = Math.max(this.shakePower, 0.07); this.redFlashTimer = Math.max(this.redFlashTimer, 0.65); VHSController.triggerGlitch(1.4, 0.34); HorrorAudio.playHeartbeat(); },
 
       bindControls() {
         const canvas = document.getElementById('horror-canvas');
@@ -2064,18 +2650,27 @@
         canvas.addEventListener('mousedown', (e) => {
           HorrorAudio.ensureContext();
           if (this.ritual.active) { this.handleRitualClick(); return; }
+          if (this.journalAnim.state !== 'CLOSED') return;
           this.isDragging = true;
+          this.dragMoved = 0;
           this.dragStart = { x: e.clientX, y: e.clientY };
         });
-        window.addEventListener('mouseup', () => { this.isDragging = false; });
+        window.addEventListener('mouseup', () => {
+          const wasClick = this.isDragging && this.dragMoved < 6;
+          this.isDragging = false;
+          if (wasClick && !this.ritual.active && this.journalAnim.state === 'CLOSED' && this.journalHovered) {
+            openJournal('boss');
+          }
+        });
 
         window.addEventListener('mousemove', (e) => {
           this.pointer.x = THREE.MathUtils.clamp((e.clientX / window.innerWidth) * 2 - 1, -1, 1);
           this.pointer.y = THREE.MathUtils.clamp((e.clientY / window.innerHeight) * 2 - 1, -1, 1);
           this.mouseNDC.set(this.pointer.x, -this.pointer.y);
 
-          if (this.isDragging && !this.ritual.active) {
+          if (this.isDragging && !this.ritual.active && this.journalAnim.state === 'CLOSED') {
             const dx = e.clientX - this.dragStart.x, dy = e.clientY - this.dragStart.y;
+            this.dragMoved += Math.hypot(dx, dy);
             this.dragStart = { x: e.clientX, y: e.clientY };
             this.camTarget.yaw = THREE.MathUtils.clamp(this.camTarget.yaw - dx * 0.005, -0.78, 0.78);
             this.camTarget.pitch = THREE.MathUtils.clamp(this.camTarget.pitch + dy * 0.004, 0.08, 0.72);
@@ -2083,7 +2678,7 @@
         });
 
         canvas.addEventListener('wheel', (e) => {
-          if (this.ritual.active) return;
+          if (this.ritual.active || this.journalAnim.state !== 'CLOSED') return;
           if (e.deltaY > 20) this.setCameraView('hand');
           else if (e.deltaY < -20) this.setCameraView('boss');
         }, { passive: true });
@@ -2123,16 +2718,30 @@
 
       updateCardHover(dt) {
         const tip = document.getElementById('card-hover-tooltip');
+        const canvas = document.getElementById('horror-canvas');
         const modalOpen = !document.getElementById('modal-overlay').classList.contains('hidden')
           || !document.getElementById('journal-overlay').classList.contains('hidden')
-          || !document.getElementById('title-screen').classList.contains('hidden');
+          || !document.getElementById('title-screen').classList.contains('hidden')
+          || this.journalAnim.state !== 'CLOSED';
         if (this.ritual.active || modalOpen) {
           this.hoveredCard = null;
+          this.journalHovered = false;
+          if (canvas && !this.ritual.active) canvas.style.cursor = '';
           if (tip) tip.classList.add('hidden');
           return;
         }
         this.raycaster.setFromCamera(this.mouseNDC, this.camera);
-        const hits = this.raycaster.intersectObjects(this.hoverableCards, false);
+
+        // Check stashed 3D notebook first
+        let hitJournal = false;
+        if (this.journalHitMesh) {
+          const jHits = this.raycaster.intersectObject(this.journalHitMesh, false);
+          hitJournal = jHits.length > 0;
+        }
+        this.journalHovered = hitJournal;
+        if (canvas) canvas.style.cursor = hitJournal ? 'pointer' : '';
+
+        const hits = hitJournal ? [] : this.raycaster.intersectObjects(this.hoverableCards, false);
         this.hoveredCard = hits.length > 0 ? hits[0].object : null;
 
         for (const c of this.hoverableCards) {
@@ -2145,7 +2754,11 @@
           c.rotation.x += (targetRotX - c.rotation.x) * Math.min(1, dt * 10);
         }
 
-        if (this.hoveredCard && G.witness) {
+        if (hitJournal) {
+          document.getElementById('tooltip-slot').textContent = 'NHẬT KÝ GẦM BÀN';
+          document.getElementById('tooltip-card').textContent = '[J] Rút Nhật Ký';
+          tip.classList.remove('hidden');
+        } else if (this.hoveredCard && G.witness) {
           const role = this.hoveredCard.userData.cardRole;
           const slotEl = document.getElementById('tooltip-slot');
           const cardEl = document.getElementById('tooltip-card');
@@ -2255,15 +2868,76 @@
           } else { s.mesh.position.y = 0.03; }
         }
 
+        // Animate diegetic 3D notebook (hover glow + look-down pull-up / stow)
+        if (this.journal3DGroup) {
+          const ja = this.journalAnim;
+          const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+          const easeInOut = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+
+          if (ja.state === 'OPENING') {
+            ja.t += dt;
+            const p = Math.min(1, ja.t / ja.duration);
+            const e = easeOutCubic(p);
+            this.journal3DGroup.position.lerpVectors(this.journalRestPos, this.journalRaisedPos, e);
+            this.journal3DGroup.rotation.set(
+              THREE.MathUtils.lerp(this.journalRestRot.x, this.journalRaisedRot.x, e),
+              THREE.MathUtils.lerp(this.journalRestRot.y, this.journalRaisedRot.y, e),
+              THREE.MathUtils.lerp(this.journalRestRot.z, this.journalRaisedRot.z, e)
+            );
+            if (p >= 1) {
+              ja.state = 'OPEN';
+              const cb = ja.onOpened;
+              ja.onOpened = null;
+              if (cb) cb();
+            }
+          } else if (ja.state === 'CLOSING') {
+            ja.t += dt;
+            const p = Math.min(1, ja.t / ja.duration);
+            const e = easeInOut(p);
+            this.journal3DGroup.position.lerpVectors(this.journalRaisedPos, this.journalRestPos, e);
+            this.journal3DGroup.rotation.set(
+              THREE.MathUtils.lerp(this.journalRaisedRot.x, this.journalRestRot.x, e),
+              THREE.MathUtils.lerp(this.journalRaisedRot.y, this.journalRestRot.y, e),
+              THREE.MathUtils.lerp(this.journalRaisedRot.z, this.journalRestRot.z, e)
+            );
+            if (p >= 1) {
+              ja.state = 'CLOSED';
+              const cb = ja.onClosed;
+              ja.onClosed = null;
+              if (cb) cb();
+            }
+          } else if (ja.state === 'CLOSED') {
+            const targetY = this.journalRestPos.y + (this.journalHovered ? 0.055 : 0);
+            const targetZ = this.journalRestPos.z + (this.journalHovered ? 0.03 : 0);
+            this.journal3DGroup.position.x += (this.journalRestPos.x - this.journal3DGroup.position.x) * Math.min(1, dt * 10);
+            this.journal3DGroup.position.y += (targetY - this.journal3DGroup.position.y) * Math.min(1, dt * 10);
+            this.journal3DGroup.position.z += (targetZ - this.journal3DGroup.position.z) * Math.min(1, dt * 10);
+            this.journal3DGroup.rotation.x += (this.journalRestRot.x - this.journal3DGroup.rotation.x) * Math.min(1, dt * 10);
+            this.journal3DGroup.rotation.y += (this.journalRestRot.y - this.journal3DGroup.rotation.y) * Math.min(1, dt * 10);
+            this.journal3DGroup.rotation.z += (this.journalRestRot.z - this.journal3DGroup.rotation.z) * Math.min(1, dt * 10);
+          }
+
+          if (this.journalCoverMat) {
+            const wantGlow = (ja.state === 'CLOSED' && this.journalHovered) ? 0.42 : 0.0;
+            this.journalCoverMat.emissive.setHex(0xd9963a);
+            this.journalCoverMat.emissiveIntensity += (wantGlow - this.journalCoverMat.emissiveIntensity) * Math.min(1, dt * 10);
+          }
+        }
+
         this.updateCardHover(dt);
         if (this.dustPoints) this.dustPoints.rotation.y = t * 0.025;
 
-        const parallaxScale = this.ritual.active ? 0.01 : 0.05;
-        this.camCurrent.yaw += (this.camTarget.yaw + this.pointer.x * parallaxScale - this.camCurrent.yaw) * Math.min(1, dt * 6);
-        this.camCurrent.pitch += (this.camTarget.pitch + this.pointer.y * (parallaxScale * 0.7) - this.camCurrent.pitch) * Math.min(1, dt * 6);
-        this.camCurrent.dist += (this.camTarget.dist - this.camCurrent.dist) * Math.min(1, dt * 5);
-        this.camCurrent.lookY += (this.camTarget.lookY - this.camCurrent.lookY) * Math.min(1, dt * 5);
-        this.camCurrent.lookZ += (this.camTarget.lookZ - this.camCurrent.lookZ) * Math.min(1, dt * 5);
+        const journalMoving = this.journalAnim.state !== 'CLOSED';
+        const parallaxScale = (this.ritual.active || journalMoving) ? 0.008 : 0.05;
+        const camLerp = journalMoving ? Math.min(1, dt * 9.5) : Math.min(1, dt * 6);
+        const targetLookX = typeof this.camTarget.lookX === 'number' ? this.camTarget.lookX : (this.viewMode === 'hand' ? -1.18 : 0);
+
+        this.camCurrent.yaw += (this.camTarget.yaw + this.pointer.x * parallaxScale - this.camCurrent.yaw) * camLerp;
+        this.camCurrent.pitch += (this.camTarget.pitch + this.pointer.y * (parallaxScale * 0.7) - this.camCurrent.pitch) * camLerp;
+        this.camCurrent.dist += (this.camTarget.dist - this.camCurrent.dist) * (journalMoving ? Math.min(1, dt * 9) : Math.min(1, dt * 5));
+        this.camCurrent.lookX += (targetLookX - this.camCurrent.lookX) * (journalMoving ? Math.min(1, dt * 9) : Math.min(1, dt * 5));
+        this.camCurrent.lookY += (this.camTarget.lookY - this.camCurrent.lookY) * (journalMoving ? Math.min(1, dt * 9) : Math.min(1, dt * 5));
+        this.camCurrent.lookZ += (this.camTarget.lookZ - this.camCurrent.lookZ) * (journalMoving ? Math.min(1, dt * 9) : Math.min(1, dt * 5));
 
         let sx = 0, sy = 0;
         if (this.shakePower > 0.002) {
@@ -2275,7 +2949,7 @@
         const cy = Math.sin(this.camCurrent.pitch) * r + 0.55 + Math.sin(t * 1.4) * 0.012;
         const cz = Math.cos(this.camCurrent.yaw) * Math.cos(this.camCurrent.pitch) * r + 0.16;
         this.camera.position.set(cx + sx, cy + sy, cz);
-        this.camera.lookAt(this.viewMode === 'hand' ? -1.18 : 0, this.camCurrent.lookY, this.camCurrent.lookZ);
+        this.camera.lookAt(this.camCurrent.lookX, this.camCurrent.lookY, this.camCurrent.lookZ);
         this.camera.rotation.z += this.dutchAngleTarget;
         this.renderer.render(this.scene, this.camera);
       }
@@ -2597,6 +3271,69 @@
       return { mod, text: `${isTran ? 'Trán Bạn' : 'Tay Địch'} = ${cardLabel} → ${ok ? `Đúng (+${bonus}đ)` : 'Sai (-2đ)'}` };
     }
 
+    function resolveStakeAndOutcome(pV, bV, playerCallChoice, cmp, bossName, bossFingers) {
+      let pLost = 0, bLost = 0, stakeOutcome = '', headline = '', bossActionText = '', folded = false;
+
+      if (pV.action === 'CHECK' && bV.action === 'CHECK') {
+        bossActionText = 'Theo (1 ngón)';
+        stakeOutcome = 'Cả hai cùng Theo (1 ngón).';
+        if (cmp.isPush) {
+          headline = 'Hòa tuyệt đối — không bên nào mất ngón';
+        } else if (cmp.winner === 'player') {
+          bLost = 1; headline = 'Thắng vòng — chặt 1 ngón đối thủ';
+        } else {
+          pLost = 1; headline = 'Thua vòng — trả giá 1 ngón';
+        }
+      } else if (pV.action === 'RAISE' && bV.action === 'RAISE') {
+        bossActionText = 'Tố (2 ngón)';
+        stakeOutcome = 'Cả hai cùng Tố (2 ngón).';
+        if (cmp.isPush) {
+          headline = 'Cùng Tố nhưng hòa tuyệt đối — không bên nào mất ngón';
+        } else if (cmp.winner === 'player') {
+          bLost = 2; headline = 'Cùng Tố — chặt 2 ngón đối thủ';
+        } else {
+          pLost = 2; headline = 'Cùng Tố — trả giá 2 ngón';
+        }
+      } else if (pV.action === 'RAISE' && bV.action === 'CHECK') {
+        const bossCalls = (bV.winRatio >= 0.42 || bossFingers <= 1);
+        if (!bossCalls) {
+          folded = true;
+          bossActionText = 'Bỏ bài (-1 ngón)';
+          bLost = 1;
+          headline = `${bossName} bỏ bài — mất 1 ngón`;
+          stakeOutcome = `Bạn Tố, ${bossName} chọn Bỏ bài.`;
+        } else {
+          bossActionText = 'Theo (2 ngón)';
+          stakeOutcome = `Bạn Tố, ${bossName} Theo (2 ngón).`;
+          if (cmp.isPush) {
+            headline = 'Đối thủ Theo nhưng hòa tuyệt đối — không bên nào mất ngón';
+          } else if (cmp.winner === 'player') {
+            bLost = 2; headline = 'Đối thủ Theo và thua — chặt 2 ngón';
+          } else {
+            pLost = 2; headline = 'Đối thủ Theo và thắng — trả giá 2 ngón';
+          }
+        }
+      } else {
+        bossActionText = 'Tố (2 ngón)';
+        if (!playerCallChoice) {
+          folded = true;
+          pLost = 1;
+          headline = 'Bạn bỏ bài — trả giá 1 ngón';
+          stakeOutcome = `${bossName} Tố, bạn chọn Bỏ bài.`;
+        } else {
+          stakeOutcome = `${bossName} Tố, bạn Theo (2 ngón).`;
+          if (cmp.isPush) {
+            headline = 'Theo cược và hòa tuyệt đối — không bên nào mất ngón';
+          } else if (cmp.winner === 'player') {
+            bLost = 2; headline = 'Theo cược và thắng — chặt 2 ngón đối thủ';
+          } else {
+            pLost = 2; headline = 'Theo cược và thua — trả giá 2 ngón';
+          }
+        }
+      }
+      return { pLost, bLost, stakeOutcome, headline, bossActionText, folded };
+    }
+
     function resolveRoundShowdown(pV, bV, playerCallChoice) {
       G.phase = 'RESOLVING';
       if (G.currentRoundFirstCat !== null) G.prevFirstCat = G.currentRoundFirstCat;
@@ -2609,39 +3346,10 @@
       const pReadRes = computePlayerReadResult(pV, G.playerForehead, G.bossHand);
       const pFinal = pEv.score + pReadRes.mod;
       const bFinal = bEv.score;
-      const cmp = compareWithTieBreak(pFinal, bFinal, G.playerHand, G.playerForehead, G.bossHand, G.bossForehead);
+      const cmp = compareWithTieBreak(pFinal, bFinal, pReadRes.mod, 0);
 
-      let pLost = 0, bLost = 0, stakeOutcome = '', headline = '';
-
-      if (pV.action === 'CHECK' && bV.action === 'CHECK') {
-        if (cmp.winner === 'player') { bLost = 1; headline = 'Thắng vòng — chặt 1 ngón đối thủ'; }
-        else { pLost = 1; headline = 'Thua vòng — trả giá 1 ngón'; }
-        stakeOutcome = 'Cả hai cùng Theo (1 ngón).';
-      } else if (pV.action === 'RAISE' && bV.action === 'RAISE') {
-        if (cmp.winner === 'player') { bLost = 2; headline = 'Cùng Tố — chặt 2 ngón đối thủ'; }
-        else { pLost = 2; headline = 'Cùng Tố — trả giá 2 ngón'; }
-        stakeOutcome = 'Cả hai cùng Tố (2 ngón).';
-      } else if (pV.action === 'RAISE' && bV.action === 'CHECK') {
-        const bossCalls = (bV.winRatio >= 0.42 || G.bossFingers <= 1);
-        if (!bossCalls) {
-          bLost = 1; headline = `${boss.name} bỏ bài — mất 1 ngón`;
-          stakeOutcome = `Bạn Tố, ${boss.name} chọn Bỏ bài.`;
-        } else {
-          if (cmp.winner === 'player') { bLost = 2; headline = 'Đối thủ Theo và thua — chặt 2 ngón'; }
-          else { pLost = 2; headline = 'Đối thủ Theo và thắng — trả giá 2 ngón'; }
-          stakeOutcome = `Bạn Tố, ${boss.name} Theo (2 ngón).`;
-        }
-      } else {
-        if (!playerCallChoice) {
-          pLost = 1;
-          headline = 'Bạn bỏ bài — trả giá 1 ngón';
-          stakeOutcome = `${boss.name} Tố, bạn chọn Bỏ bài.`;
-        } else {
-          if (cmp.winner === 'player') { bLost = 2; headline = 'Theo cược và thắng — chặt 2 ngón đối thủ'; }
-          else { pLost = 2; headline = 'Theo cược và thua — trả giá 2 ngón'; }
-          stakeOutcome = `${boss.name} Tố, bạn Theo (2 ngón).`;
-        }
-      }
+      const res = resolveStakeAndOutcome(pV, bV, playerCallChoice, cmp, boss.name, G.bossFingers);
+      const { pLost, bLost, stakeOutcome, headline, bossActionText, folded } = res;
 
       if (G.currentLogEntry) {
         G.currentLogEntry.finished = true;
@@ -2686,10 +3394,24 @@
           nextBtnHtml = `<button onclick="closeModal(); startRound();" class="btn-amber py-2.5 px-6 rounded-xl font-extrabold text-sm">Sang Vòng ${G.roundNum + 1} →</button>`;
         }
 
+        const headerColor = (pLost === 0 && bLost === 0)
+          ? 'text-amber-300'
+          : (bLost > pLost ? 'text-emerald-400' : 'text-red-400');
+
+        let tieBannerHtml = '';
+        if (!folded && pFinal === bFinal) {
+          if (cmp.isPush) {
+            tieBannerHtml = `<div class="text-center text-[11px] text-amber-200 bg-amber-950/45 border border-amber-500/45 rounded-lg py-1.5 px-2 font-mono-code">⚖ Hòa tuyệt đối (${pFinal}đ) • <strong>Không bên nào mất ngón</strong></div>`;
+          } else if (cmp.tieBreak) {
+            const pModStr = pReadRes.mod > 0 ? `+${pReadRes.mod}đ` : `${pReadRes.mod}đ`;
+            tieBannerHtml = `<div class="text-center text-[11px] text-cyan-300 bg-cyan-950/45 border border-cyan-500/45 rounded-lg py-1.5 px-2 font-mono-code">⚖ Hòa điểm (${pFinal}đ) • So phụ: <strong>Điểm Đọc Vị</strong> (${pModStr} vs 0đ)</div>`;
+          }
+        }
+
         showModal(`
           <div class="space-y-3.5">
             <div class="text-center border-b border-slate-800 pb-3">
-              <div class="text-[10px] font-extrabold uppercase tracking-widest ${bLost > pLost ? 'text-emerald-400' : 'text-red-400'}">Lật bài — Vòng ${G.roundNum}</div>
+              <div class="text-[10px] font-extrabold uppercase tracking-widest ${headerColor}">Lật bài — Vòng ${G.roundNum}</div>
               <h3 class="text-lg sm:text-xl font-black text-white mt-1">${headline}</h3>
               <p class="text-xs text-slate-400 mt-1">${stakeOutcome}</p>
             </div>
@@ -2717,11 +3439,11 @@
                   <span class="text-amber-300 font-bold">${G.bossFingers}/${G.bossMaxFingers} ngón ${bLost ? `(-${bLost})` : ''}</span>
                 </div>
                 <div class="text-slate-200">Bài gốc: <strong>${bEv.score}đ</strong> (${bEv.type})</div>
-                <div class="text-slate-400">Hành động: ${bV.action === 'RAISE' ? 'Tố (2 ngón)' : 'Theo (1 ngón)'}</div>
+                <div class="text-slate-400">Hành động: <strong class="text-slate-200">${bossActionText}</strong></div>
                 <div class="text-sm font-black text-red-300 border-t border-slate-800 pt-1">TỔNG: ${bFinal}đ</div>
               </div>
             </div>
-            ${cmp.tieBreak ? `<div class="text-center text-[11px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/40 rounded-lg py-1 px-2 font-mono-code">⚖ Hòa điểm (${pFinal}đ) → So phụ: <strong>${cmp.tieBreak}</strong></div>` : ''}
+            ${tieBannerHtml}
             <div class="space-y-1.5">
               <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Lời khai vòng này (đã lưu vào Nhật Ký)</div>
               ${bossQRows}
@@ -2734,10 +3456,16 @@
       if (pLost > 0) {
         showBossSpeech(`"${pLost === 2 ? 'Cầm dao lên. Hai ngón.' : 'Cầm dao lên. Một ngón.'}"`);
         Scene3D.startChopRitual(pLost, showDecodeModal);
-      } else {
+      } else if (bLost > 0) {
         HorrorAudio.playVisceralChop();
-        if (bLost > 0) Scene3D.syncBossFingers3D(Math.max(0, G.bossFingers - bLost), true);
+        VHSController.triggerGlitch(1.3, 0.32);
+        Scene3D.syncBossFingers3D(Math.max(0, G.bossFingers - bLost), true);
         setTimeout(showDecodeModal, 520);
+      } else {
+        // True Push: no chop, no blood
+        HorrorAudio.playCard();
+        showBossSpeech('"Hòa. Giữ tay ngươi lại... tạm thời."');
+        setTimeout(showDecodeModal, 420);
       }
     }
 
@@ -2746,6 +3474,8 @@
        ========================================================================= */
     function openJournal(tab = 'boss') {
       if (Scene3D.ritual.active) return;
+      if (Scene3D.journalAnim.state === 'OPENING' || Scene3D.journalAnim.state === 'CLOSING') return;
+
       HorrorAudio.playPageTurn();
       journalState.tab = tab;
       if (tab === 'boss' && G.runBosses) {
@@ -2753,16 +3483,53 @@
         journalState.bossTierFilter = b.tier;
         journalState.selectedBossId = b.id;
       }
-      const ov = document.getElementById('journal-overlay');
-      ov.classList.remove('hidden');
-      ov.classList.add('flex');
       renderJournal();
+
+      const ov = document.getElementById('journal-overlay');
+      const hint = document.getElementById('journal-pocket-hint');
+      if (hint) hint.classList.add('hidden');
+
+      // Already open? Just switch tab cleanly
+      if (!ov.classList.contains('hidden')) {
+        return;
+      }
+
+      const showSpread = () => {
+        ov.classList.remove('hidden');
+        ov.classList.add('flex');
+        requestAnimationFrame(() => {
+          ov.classList.add('book-visible');
+        });
+      };
+
+      if (Scene3D.ready && Scene3D.journalAnim.state === 'CLOSED') {
+        Scene3D.beginOpenJournal(showSpread);
+      } else {
+        showSpread();
+      }
     }
 
     function closeJournal() {
       const ov = document.getElementById('journal-overlay');
-      ov.classList.add('hidden');
-      ov.classList.remove('flex');
+      if (ov.classList.contains('hidden') && Scene3D.journalAnim.state === 'CLOSED') return;
+      if (Scene3D.journalAnim.state === 'CLOSING') return;
+
+      HorrorAudio.playPageTurn();
+      ov.classList.remove('book-visible');
+
+      const finishHide = () => {
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+        const hint = document.getElementById('journal-pocket-hint');
+        if (hint && !Scene3D.ritual.active) hint.classList.remove('hidden');
+      };
+
+      setTimeout(() => {
+        finishHide();
+        if (Scene3D.ready && Scene3D.journalAnim.state !== 'CLOSED') {
+          Scene3D.beginCloseJournal();
+        }
+      }, 210);
     }
 
     function switchJournalTab(tab) {
@@ -2771,19 +3538,15 @@
       renderJournal();
     }
 
-    function selectJournalTier(tier) {
-      journalState.bossTierFilter = tier;
-      const firstInTier = BOSS_POOL.find(b => b.tier === tier);
-      if (firstInTier) journalState.selectedBossId = firstInTier.id;
-      renderJournal();
-    }
-
     function selectJournalBoss(bossId) {
+      HorrorAudio.playPageTurn();
       journalState.selectedBossId = bossId;
+      if (BOSS_BY_ID[bossId]) journalState.bossTierFilter = BOSS_BY_ID[bossId].tier;
       renderJournal();
     }
 
     function selectJournalLogFilter(val) {
+      HorrorAudio.playPageTurn();
       journalState.logMatchFilter = val;
       renderJournal();
     }
@@ -2792,167 +3555,246 @@
       ['rules', 'boss', 'log'].forEach(t => {
         const el = document.getElementById(`jtab-${t}`);
         if (!el) return;
-        el.className = journalState.tab === t
-          ? 'px-3.5 py-2 rounded-t-lg text-xs font-extrabold border border-b-0 bg-[#1f1812] border-amber-500/60 text-amber-200 transition'
-          : 'px-3.5 py-2 rounded-t-lg text-xs font-bold border border-b-0 bg-black/40 border-transparent text-stone-400 hover:text-amber-100 transition';
+        el.classList.toggle('active', journalState.tab === t);
       });
 
-      const body = document.getElementById('journal-body');
+      const leftEl = document.getElementById('journal-page-left');
+      const rightEl = document.getElementById('journal-page-right');
+      if (!leftEl || !rightEl) return;
 
       if (journalState.tab === 'rules') {
-        body.innerHTML = `
-          <div class="journal-page rounded-xl p-4 sm:p-5 space-y-4 text-xs sm:text-[13px] text-stone-200 leading-relaxed">
-            <div class="border-b border-amber-900/40 pb-2 flex flex-wrap items-center justify-between gap-2">
-              <span class="font-journal italic text-amber-300 text-sm">Trang 1 — Luật Bàn</span>
-              <span class="font-mono-code text-[10px] text-stone-400">Phím tắt: [J] Nhật ký · [S] Sổ nháp · [V] Đổi góc</span>
+        leftEl.innerHTML = `
+          <div class="book-page-content space-y-3">
+            <div class="border-b-2 border-[#6e4c2b]/40 pb-1.5">
+              <div class="font-hand-title text-[12px] uppercase tracking-widest text-[#7a1616] font-bold">Trang I — Ghi chép sống sót</div>
+              <h3 class="font-hand-title text-2xl font-bold text-[#3b2314]">LUẬT BÀN</h3>
             </div>
 
-            <div class="space-y-1">
-              <div class="text-amber-300 font-extrabold uppercase text-[11px] tracking-wider">1. Bộ bài 9 lá &amp; 5 lá trên bàn</div>
-              <p>Bộ bài gồm 3 chất <strong>Đao (⚔)</strong>, <strong>Mắt (👁)</strong>, <strong>Khiên (🛡)</strong> × 3 số <strong>1, 2, 3</strong>. Thứ tự chất: <strong class="text-amber-200">Đao &gt; Mắt &gt; Khiên</strong>.</p>
-              <p>Mỗi vòng chia 5 lá lên bàn (4 lá còn lại bỏ ngoài ván):</p>
-              <ul class="list-disc pl-5 space-y-0.5 text-stone-300">
+            <div class="ink-warning-box font-hand-note italic text-[15px] text-[#6d1616]">
+              "Đừng đoán bừa. Kẻ đối diện chỉ dối khi chạm đúng tật — lật thẻ <strong>Kẻ Đối Diện</strong> trước khi mở miệng."
+            </div>
+
+            <div>
+              <div class="font-hand-title text-base font-bold text-[#3b2314]">1. Bộ bài 9 lá &amp; 5 lá trên bàn</div>
+              <p class="mt-0.5">Gồm 3 chất <strong>Đao (⚔)</strong>, <strong>Mắt (👁)</strong>, <strong>Khiên (🛡)</strong> × 3 số <strong>1, 2, 3</strong>. Thứ tự chất: <strong class="text-[#7a1616]">Đao &gt; Mắt &gt; Khiên</strong>.</p>
+              <p class="mt-1">Mỗi vòng chia 5 lá lên bàn (4 lá còn lại ngoài ván):</p>
+              <ul class="list-disc pl-5 space-y-0.5 mt-0.5">
                 <li><strong>Bạn thấy 3 lá:</strong> Tay Bạn · Nhân Chứng (giữa bàn) · Trán Địch.</li>
-                <li><strong>Bạn mù 2 lá:</strong> Trán Bạn · Tay Địch (chỉ đối thủ thấy 2 lá này).</li>
+                <li><strong>Bạn mù 2 lá:</strong> Trán Bạn · Tay Địch (chỉ đối thủ thấy).</li>
               </ul>
             </div>
 
-            <div class="space-y-1">
-              <div class="text-amber-300 font-extrabold uppercase text-[11px] tracking-wider">2. Cách tính điểm bài</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono-code text-[11px]">
-                <div class="bg-black/45 border border-amber-900/40 rounded px-2.5 py-1.5"><strong>Đôi 1</strong> (Tay + Trán đều là 1): <span class="text-amber-300">13đ</span></div>
-                <div class="bg-black/45 border border-amber-900/40 rounded px-2.5 py-1.5"><strong>Đôi 2</strong> (Tay + Trán đều là 2): <span class="text-amber-300">11đ</span></div>
-                <div class="bg-black/45 border border-amber-900/40 rounded px-2.5 py-1.5"><strong>Đôi 3</strong> (Tay + Trán đều là 3): <span class="text-amber-300">10đ</span></div>
-                <div class="bg-black/45 border border-amber-900/40 rounded px-2.5 py-1.5"><strong>Đồng chất</strong> (Tay + Trán + Chứng): <span class="text-amber-300">7đ</span></div>
+            <div>
+              <div class="font-hand-title text-base font-bold text-[#3b2314]">2. Tính điểm bài &amp; Phá hòa</div>
+              <div class="grid grid-cols-2 gap-1.5 mt-1 text-[16px]">
+                <div class="ink-rule-box py-1 px-2"><strong>Đôi 1</strong> (Tay+Trán): <strong class="text-[#7a1616]">13đ</strong></div>
+                <div class="ink-rule-box py-1 px-2"><strong>Đôi 2</strong> (Tay+Trán): <strong class="text-[#7a1616]">11đ</strong></div>
+                <div class="ink-rule-box py-1 px-2"><strong>Đôi 3</strong> (Tay+Trán): <strong class="text-[#7a1616]">10đ</strong></div>
+                <div class="ink-rule-box py-1 px-2"><strong>Đồng chất</strong> (3 lá): <strong class="text-[#7a1616]">7đ</strong></div>
               </div>
-              <p class="text-stone-300"><strong>Bài lẻ:</strong> cộng số của <strong>Tay + Trán</strong> (2–6đ). Bằng điểm thì so <strong>số lá Trán</strong> rồi tới <strong>chất lá Trán</strong> (Đao &gt; Mắt &gt; Khiên).</p>
-            </div>
-
-            <div class="space-y-1">
-              <div class="text-amber-300 font-extrabold uppercase text-[11px] tracking-wider">3. Ba câu hỏi &amp; tối đa một lời dối</div>
-              <p>Mọi câu hỏi đều hỏi về <strong>2 lá đối thủ thấy</strong> (Trán Bạn và Tay Địch): đếm Số, đếm Chất, So Số hoặc So Chất.</p>
-              <p>Đối thủ chỉ nói dối khi chạm đúng tật ghi ở <strong>Trang 2</strong>, tối đa 1 câu mỗi vòng. Không chạm tật thì khai thật cả 3 câu.</p>
-            </div>
-
-            <div class="space-y-1">
-              <div class="text-amber-300 font-extrabold uppercase text-[11px] tracking-wider">4. Đọc Vị &amp; Chốt Sớm</div>
-              <p>Hỏi xong 3 câu — hoặc bấm <strong>Chốt Sớm</strong> sau câu 1 hoặc 2 — để gọi tên bài ẩn cộng điểm thẳng vào bài mình:</p>
-              <ul class="list-disc pl-5 space-y-0.5 text-stone-300">
-                <li><strong>Đích danh</strong> (đúng lá và đúng vị trí Trán Bạn hay Tay Địch): chốt sau 1 câu <strong>+4đ</strong>, sau 2 câu <strong>+3đ</strong>, sau 3 câu <strong>+2đ</strong>. Sai <strong>-2đ</strong>.</li>
-                <li><strong>Có mặt</strong> (đoán lá đó nằm trong 2 lá ẩn): Đúng <strong>+1đ</strong>, sai <strong>-1đ</strong>.</li>
-                <li>Không chắc thì chọn <strong>Bỏ qua (0đ)</strong>.</li>
-              </ul>
-            </div>
-
-            <div class="space-y-1">
-              <div class="text-amber-300 font-extrabold uppercase text-[11px] tracking-wider">5. Cược &amp; Ngón tay</div>
-              <p>Chọn <strong>THEO (1 ngón)</strong> hoặc <strong>TỐ (2 ngón)</strong>. Nếu đối thủ Tố khi bạn Theo, bạn có thể <strong>BỎ BÀI</strong> để chịu mất 1 ngón thay vì liều 2 ngón.</p>
-              <p>Thua bao nhiêu ngón, tự cầm dao chặt bấy nhiêu ngón. Mất hết 5 ngón là chết; hạ đủ 3 kẻ địch (Tầng 1: 2 ngón · Tầng 2: 2 ngón · Tầng 3: 3 ngón) là thoát.</p>
+              <p class="mt-1.5"><strong>Bài lẻ:</strong> cộng số của <strong>Tay + Trán</strong> (2–6đ).</p>
+              <p class="mt-1 text-[#5c1616]"><strong>Luật hòa điểm:</strong> Hòa tổng điểm → so phụ theo <strong>Điểm Đọc Vị</strong> (ai đọc đúng thắng); vẫn hòa thì <strong>Hòa thật</strong>, không bên nào mất ngón.</p>
             </div>
           </div>
+        `;
+
+        rightEl.innerHTML = `
+          <div class="book-page-content space-y-3">
+            <div class="border-b-2 border-[#6e4c2b]/40 pb-1.5 flex items-baseline justify-between">
+              <div class="font-hand-title text-[12px] uppercase tracking-widest text-[#6b4d2e] font-bold">Trang II — Thẩm vấn &amp; Chặt ngón</div>
+              <span class="font-mono-code text-[11px] text-[#5e462d]">CUT THE LIE</span>
+            </div>
+
+            <div>
+              <div class="font-hand-title text-base font-bold text-[#3b2314]">3. Ba câu hỏi — Tối đa 1 lời dối</div>
+              <p class="mt-0.5">Mọi câu hỏi đều hỏi về <strong>2 lá đối thủ thấy</strong> (Trán Bạn &amp; Tay Địch): đếm Số, đếm Chất, So Số hoặc So Chất.</p>
+              <p class="mt-0.5">Hắn chỉ nói dối khi chạm đúng tật ở mục <strong>Kẻ Đối Diện</strong> (tối đa 1 câu/vòng). Không chạm tật thì khai thật cả 3 câu.</p>
+            </div>
+
+            <div>
+              <div class="font-hand-title text-base font-bold text-[#3b2314]">4. Đọc Vị &amp; Chốt Sớm</div>
+              <p class="mt-0.5">Hỏi xong — hoặc bấm <strong>Chốt Sớm</strong> sau câu 1 hay 2 — để gọi tên bài ẩn cộng điểm thẳng vào bài mình:</p>
+              <ul class="list-disc pl-5 space-y-0.5 mt-0.5">
+                <li><strong>Đích danh</strong> (đúng lá + đúng vị trí Trán Bạn / Tay Địch): chốt sau 1 câu <strong class="text-[#7a1616]">+4đ</strong>, 2 câu <strong class="text-[#7a1616]">+3đ</strong>, 3 câu <strong class="text-[#7a1616]">+2đ</strong>. Sai <strong>-2đ</strong>.</li>
+                <li><strong>Có mặt</strong> (có trong 2 lá ẩn): Đúng <strong>+1đ</strong>, sai <strong>-1đ</strong>.</li>
+                <li>Không chắc thì <strong>Bỏ qua (0đ)</strong>.</li>
+              </ul>
+            </div>
+
+            <div>
+              <div class="font-hand-title text-base font-bold text-[#3b2314]">5. Cược &amp; Ngón tay</div>
+              <p class="mt-0.5">Chọn <strong>THEO (1 ngón)</strong> hoặc <strong>TỐ (2 ngón)</strong>. Nếu hắn Tố khi bạn Theo, bạn có thể <strong>BỎ BÀI</strong> để chỉ mất 1 ngón.</p>
+              <p class="mt-0.5">Thua bao nhiêu ngón, tự cầm dao chặt bấy nhiêu ngón. Mất hết 5 ngón là chết; hạ đủ 3 kẻ địch (2 / 2 / 3 ngón) là thoát.</p>
+            </div>
+
+            <div class="ink-rule-box text-[15px] leading-snug">
+              <strong class="font-hand-title text-[#3b2314]">Phím nhanh:</strong>
+              [J] Rút / Cất sổ · [S] Sổ nháp 2 hàng · [V] Đổi góc nhìn · [Space] Thu gọn thanh lệnh · [Esc] Đóng.
+            </div>
+          </div>
+          <div class="book-blood-stain"></div>
         `;
         return;
       }
 
       if (journalState.tab === 'boss') {
         const activeBoss = currentBoss();
-        const tierBosses = BOSS_POOL.filter(b => b.tier === journalState.bossTierFilter);
         const selBoss = BOSS_BY_ID[journalState.selectedBossId] || activeBoss;
+        const isCurrent = selBoss.id === activeBoss.id;
 
-        body.innerHTML = `
-          <div class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                ${[1, 2, 3].map(t => `
-                  <button onclick="selectJournalTier(${t})" class="px-3 py-1 rounded-lg text-xs font-extrabold border transition ${journalState.bossTierFilter === t ? 'bg-red-950/90 border-red-500 text-red-100' : 'bg-black/45 border-stone-700 text-stone-400 hover:text-white'}">
-                    Tầng ${t} (${CONFIG.BOSS_FINGERS_BY_TIER[t]} ngón)
-                  </button>
-                `).join('')}
-              </div>
-              <button onclick="selectJournalTier(${activeBoss.tier}); selectJournalBoss('${activeBoss.id}');" class="text-[11px] font-bold text-amber-300 hover:underline">
-                ↳ Về kẻ đang ngồi trước mặt (${activeBoss.name})
-              </button>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              ${tierBosses.map(b => {
-                const isSel = b.id === selBoss.id;
-                const isCur = b.id === activeBoss.id;
-                return `<button onclick="selectJournalBoss('${b.id}')" class="px-2.5 py-2 rounded-lg text-left border transition ${isSel ? 'bg-amber-950/60 border-amber-400 text-amber-100' : 'bg-black/45 border-stone-800 text-stone-300 hover:border-stone-600'}">
-                  <div class="text-[11px] font-extrabold leading-tight">${b.name}</div>
-                  ${isCur ? `<div class="text-[9px] text-red-400 font-bold mt-0.5">● Đang đối diện</div>` : ''}
-                </button>`;
-              }).join('')}
-            </div>
-
-            <div class="journal-page rounded-xl p-4 sm:p-5 space-y-3">
-              <div class="flex items-center justify-between border-b border-amber-900/40 pb-2">
-                <div>
-                  <span class="px-1.5 py-0.5 rounded bg-red-950 border border-red-700 text-[10px] font-extrabold text-red-200">TẦNG ${selBoss.tier} · ${CONFIG.BOSS_FINGERS_BY_TIER[selBoss.tier]} NGÓN</span>
-                  <h4 class="font-journal text-xl font-bold text-amber-100 mt-1">${selBoss.name}</h4>
+        leftEl.innerHTML = `
+          <div class="book-page-content space-y-3.5">
+            <div class="border-b-2 border-[#6e4c2b]/40 pb-2 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="font-hand-title text-[12px] uppercase tracking-widest text-[#7a1616] font-bold">
+                  Tầng ${selBoss.tier} · ${CONFIG.BOSS_FINGERS_BY_TIER[selBoss.tier]} ngón tay
                 </div>
-                ${selBoss.id === activeBoss.id ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400 text-amber-200 text-[10px] font-extrabold">ĐANG ĐỐI ĐẦU</span>` : ''}
+                <h3 class="font-hand-title text-2xl font-bold text-[#3b2314] leading-tight mt-0.5">${selBoss.name}</h3>
               </div>
-              <p class="font-journal italic text-sm text-amber-100/90 leading-relaxed">
+              ${isCurrent ? `<span class="paper-stamp-lie mt-1">ĐANG ĐỐI DIỆN</span>` : ''}
+            </div>
+
+            <div class="ink-warning-box">
+              <div class="font-hand-title text-xs uppercase tracking-wider text-[#7a1616] font-bold mb-1">Lời nhắn của kẻ ngồi trước ngươi:</div>
+              <p class="font-hand-note italic text-[17px] text-[#4c1512] leading-relaxed">
                 "${selBoss.note}"
               </p>
-              <div class="bg-black/60 border border-amber-700/40 rounded-lg p-3 text-xs text-stone-100">
-                <span class="text-amber-400 font-extrabold uppercase tracking-wider mr-1">Luật:</span>
-                ${selBoss.rule}
+            </div>
+
+            <div class="ink-rule-box space-y-1">
+              <div class="font-hand-title text-sm uppercase tracking-wider text-[#3b2314] font-bold">Luật bắt bài:</div>
+              <p class="text-[19px] text-[#1a130e] font-bold leading-snug">${selBoss.rule}</p>
+            </div>
+
+            ${!isCurrent ? `
+              <div class="pt-1">
+                <button onclick="selectJournalBoss('${activeBoss.id}')" class="font-hand-title text-sm font-bold text-[#7a1616] underline hover:text-[#3b2314] cursor-pointer">
+                  ↳ Quay lại kẻ đang ngồi trước mặt (${activeBoss.name})
+                </button>
+              </div>
+            ` : `
+              <div class="text-[15px] italic text-[#5e462d] pt-1">
+                * Đang mở đúng trang của đối thủ hiện tại. Bấm danh sách bên trang phải để xem các kẻ khác.
+              </div>
+            `}
+          </div>
+          <div class="book-blood-stain"></div>
+        `;
+
+        const tierSections = [1, 2, 3].map(tier => {
+          const list = BOSS_POOL.filter(b => b.tier === tier);
+          return `
+            <div class="space-y-1">
+              <div class="font-hand-title text-sm font-bold text-[#7a1616] border-b border-[#6e4c2b]/30 pb-0.5">
+                Tầng ${tier} (${CONFIG.BOSS_FINGERS_BY_TIER[tier]} ngón)
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
+                ${list.map(b => {
+                  const sel = b.id === selBoss.id;
+                  const cur = b.id === activeBoss.id;
+                  return `
+                    <button onclick="selectJournalBoss('${b.id}')" class="text-left px-2.5 py-1.5 rounded-md border transition cursor-pointer ${sel ? 'bg-[#3b2314] text-[#f5e7cb] border-[#261409] shadow' : 'bg-[#d8c39b]/55 text-[#241911] border-[#8b6b42]/45 hover:bg-[#cbb082]/75'}">
+                      <div class="font-hand-title text-[14px] font-bold leading-tight">${b.name}</div>
+                      ${cur ? `<div class="text-[11px] font-bold ${sel ? 'text-amber-300' : 'text-[#8c1818]'}">● Đang đối đầu</div>` : ''}
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
+          `;
+        }).join('');
+
+        rightEl.innerHTML = `
+          <div class="book-page-content space-y-3">
+            <div class="border-b-2 border-[#6e4c2b]/40 pb-1.5">
+              <div class="font-hand-title text-[12px] uppercase tracking-widest text-[#6b4d2e] font-bold">Mục lục 12 kẻ ngồi bàn</div>
+              <h4 class="font-hand-title text-xl font-bold text-[#3b2314]">Danh Sách Kẻ Đối Diện</h4>
+            </div>
+            <div class="space-y-2.5">${tierSections}</div>
           </div>
         `;
         return;
       }
 
+      // TAB 3: NHẬT KÝ ĐỐI THOẠI (Split across 2 facing pages)
       const filter = journalState.logMatchFilter;
-      const entries = G.journalLog.filter(e => filter === 'all' || String(e.matchIdx) === filter);
+      const entries = [...G.journalLog.filter(e => filter === 'all' || String(e.matchIdx) === filter)].reverse();
+
       const filterBtns = ['all', '1', '2', '3'].map(val => {
         const label = val === 'all' ? 'Tất cả' : `Trận ${val}`;
-        return `<button onclick="selectJournalLogFilter('${val}')" class="px-3 py-1 rounded-lg text-xs font-extrabold border transition ${filter === val ? 'bg-amber-950/70 border-amber-400 text-amber-100' : 'bg-black/45 border-stone-700 text-stone-400 hover:text-white'}">${label}</button>`;
+        const active = filter === val;
+        return `<button onclick="selectJournalLogFilter('${val}')" class="px-2.5 py-0.5 rounded font-hand-title text-xs font-bold border transition cursor-pointer ${active ? 'bg-[#3b2314] text-[#f5e7cb] border-[#241309]' : 'bg-[#d7c29a]/60 text-[#332215] border-[#8c6c42]/50 hover:bg-[#c8ae7f]'}">${label}</button>`;
       }).join('');
 
-      const listHtml = entries.length === 0
-        ? `<div class="text-stone-500 italic text-xs py-6 text-center">Chưa có ghi chép đối thoại nào.</div>`
-        : [...entries].reverse().map(entry => {
-            const exHtml = entry.exchanges.length === 0
-              ? `<div class="text-stone-500 italic text-[11px]">Chưa đặt câu hỏi nào...</div>`
-              : entry.exchanges.map(ex => {
-                  const stamp = entry.finished
-                    ? (ex.wasLie
-                        ? `<span class="stamp-lie px-1.5 py-0.5 rounded font-mono-code text-[9px] font-black ml-2">DỐI</span>`
-                        : `<span class="stamp-truth px-1.5 py-0.5 rounded font-mono-code text-[9px] font-bold ml-2">THẬT</span>`)
-                    : '';
-                  return `<div class="text-xs text-stone-200 py-0.5 flex items-center justify-between gap-2">
-                    <span><strong class="text-amber-300">Bạn:</strong> ${ex.qText} → <strong class="text-stone-100">Hắn:</strong> "${ex.ansText}."</span>
-                    ${stamp}
-                  </div>`;
-                }).join('');
-
-            return `
-              <div class="journal-page rounded-xl p-3.5 space-y-1.5">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-900/35 pb-1.5">
-                  <div class="text-xs font-extrabold text-amber-200">Trận ${entry.matchIdx} — ${entry.bossName} · Vòng ${entry.roundNum}</div>
-                  <div class="text-[10px] font-mono-code text-stone-400">Trán địch: ${entry.visible.bossForehead} · Chứng: ${entry.visible.witness} · Tay bạn: ${entry.visible.playerHand}</div>
-                </div>
-                <div class="text-[11px] italic text-stone-400">Hắn: "${entry.opener}"</div>
-                <div class="space-y-0.5 pt-0.5">${exHtml}</div>
-                ${entry.finished ? `
-                  <div class="border-t border-amber-900/35 pt-1.5 text-[11px] font-mono-code text-amber-300/90 flex flex-wrap justify-between gap-1">
-                    <span>Bài ẩn: ${entry.hiddenReveal}</span>
-                    <span>${entry.outcomeText}</span>
+      const renderEntryHtml = (entry) => {
+        const exHtml = entry.exchanges.length === 0
+          ? `<div class="italic text-[#6a5238] text-[16px]">Chưa đặt câu hỏi nào...</div>`
+          : entry.exchanges.map(ex => {
+              const stamp = entry.finished
+                ? (ex.wasLie
+                    ? `<span class="paper-stamp-lie shrink-0">DỐI</span>`
+                    : `<span class="paper-stamp-truth shrink-0">THẬT</span>`)
+                : '';
+              return `
+                <div class="flex items-start justify-between gap-2 py-0.5 border-b border-[#8a6a42]/20 last:border-b-0">
+                  <div>
+                    <strong class="text-[#3b2314]">Bạn:</strong> ${ex.qText}
+                    <span class="text-[#7a1616] font-bold mx-1">→</span>
+                    <strong class="text-[#5c1616]">Hắn:</strong> "${ex.ansText}."
                   </div>
-                ` : `<div class="text-[10px] text-amber-500/80 italic pt-1">Vòng đang diễn ra...</div>`}
-              </div>
-            `;
-          }).join('');
+                  ${stamp}
+                </div>
+              `;
+            }).join('');
 
-      body.innerHTML = `
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center gap-1.5">${filterBtns}</div>
-          <div class="space-y-2.5">${listHtml}</div>
+        return `
+          <div class="ink-rule-box space-y-1.5 mb-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-1 border-b border-[#7a5832]/35 pb-1">
+              <div class="font-hand-title text-[15px] font-bold text-[#3b2314]">Trận ${entry.matchIdx} — ${entry.bossName} · Vòng ${entry.roundNum}</div>
+              <div class="font-mono-code text-[11px] text-[#5c4328]">Trán địch: ${entry.visible.bossForehead} · Chứng: ${entry.visible.witness} · Tay bạn: ${entry.visible.playerHand}</div>
+            </div>
+            <div class="font-hand-note italic text-[15px] text-[#61472c]">Hắn: "${entry.opener}"</div>
+            <div class="space-y-0.5 text-[17px]">${exHtml}</div>
+            ${entry.finished ? `
+              <div class="border-t border-[#7a5832]/35 pt-1 text-[15px] text-[#5e1815] font-bold flex flex-wrap justify-between gap-1">
+                <span>Bài ẩn: ${entry.hiddenReveal}</span>
+                <span>${entry.outcomeText}</span>
+              </div>
+            ` : `<div class="text-[14px] italic text-[#7a1616]">Vòng đang diễn ra...</div>`}
+          </div>
+        `;
+      };
+
+      const leftEntries = entries.slice(0, Math.max(1, Math.ceil(entries.length / 2)));
+      const rightEntries = entries.slice(leftEntries.length);
+
+      leftEl.innerHTML = `
+        <div class="book-page-content space-y-2.5">
+          <div class="border-b-2 border-[#6e4c2b]/40 pb-2 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-hand-title text-xl font-bold text-[#3b2314]">Nhật Ký Đối Thoại</h3>
+              <span class="font-mono-code text-[11px] text-[#664b2e]">${entries.length} vòng</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">${filterBtns}</div>
+          </div>
+          ${leftEntries.length > 0
+            ? leftEntries.map(renderEntryHtml).join('')
+            : `<div class="italic text-[#6a5238] py-6 text-center">Chưa có ghi chép đối thoại nào.</div>`}
         </div>
+      `;
+
+      rightEl.innerHTML = `
+        <div class="book-page-content space-y-2.5">
+          <div class="border-b-2 border-[#6e4c2b]/40 pb-1.5">
+            <div class="font-hand-title text-[12px] uppercase tracking-widest text-[#6b4d2e] font-bold">Các vòng trước đó</div>
+          </div>
+          ${rightEntries.length > 0
+            ? rightEntries.map(renderEntryHtml).join('')
+            : `<div class="italic text-[#6a5238] py-8 text-center font-hand-note text-[16px]">
+                Trang này còn trống.<br/>Lời khai của các vòng trước sẽ được chép nối tiếp sang đây để ngươi đối chiếu.
+              </div>`}
+        </div>
+        <div class="book-blood-stain"></div>
       `;
     }
 
@@ -2981,7 +3823,7 @@
         closeJournal(); toggleRightDrawer(false); toggleSettingsMenu(false);
       } else if (key === 'j') {
         const ov = document.getElementById('journal-overlay');
-        if (ov.classList.contains('hidden')) openJournal('boss');
+        if (ov.classList.contains('hidden') && Scene3D.journalAnim.state === 'CLOSED') openJournal('boss');
         else closeJournal();
       } else if (key === 's') {
         toggleRightDrawer();
@@ -3251,13 +4093,39 @@
         CONFIG.BOSS_FINGERS_BY_TIER[3] === 3
       );
 
+      // QA-19: Tie on Total Score resolved by Read Bonus
+      const tieReadWin = compareWithTieBreak(7, 7, 2, 0);
+      const tieReadLose = compareWithTieBreak(4, 4, -2, 0);
+      add('QA-19', 'Hòa tổng điểm → So phụ theo Điểm Đọc Vị (đọc đúng thắng, đọc sai thua)',
+        tieReadWin.winner === 'player' && tieReadWin.tieBreak === 'Điểm Đọc Vị' && !tieReadWin.isPush &&
+        tieReadLose.winner === 'boss' && tieReadLose.tieBreak === 'Điểm Đọc Vị' && !tieReadLose.isPush
+      );
+
+      // QA-20: True Push (equal total score & equal read bonus) -> 0 fingers lost
+      const pushCmp = compareWithTieBreak(5, 5, 0, 0);
+      const pushStake = resolveStakeAndOutcome(
+        { action: 'CHECK' }, { action: 'CHECK', winRatio: 0.5 }, null, pushCmp, 'Ả Bói Toán', 2
+      );
+      add('QA-20', 'Hòa tuyệt đối (PUSH) → 0 bên mất ngón, không chặt tay',
+        pushCmp.isPush && pushCmp.winner === 'push' && pushStake.pLost === 0 && pushStake.bLost === 0
+      );
+
+      // QA-21: Player raises (2) & Boss calls -> Boss action label is 'Theo (2 ngón)'
+      const raiseCallStake = resolveStakeAndOutcome(
+        { action: 'RAISE' }, { action: 'CHECK', winRatio: 0.55 }, null,
+        compareWithTieBreak(4, 5, 0, 0), 'Ả Bói Toán', 2
+      );
+      add('QA-21', 'Bạn Tố 2 ngón + Boss Theo → hiển thị đúng "Theo (2 ngón)"',
+        raiseCallStake.bossActionText === 'Theo (2 ngón)' && raiseCallStake.pLost === 2
+      );
+
       const passed = checks.filter(c => c.ok).length;
       showModal(`
         <div class="space-y-3">
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <div>
               <div class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">Kiểm định tự động — CUT THE LIE</div>
-              <h3 class="text-base font-black text-white">Kết quả QA 18: ${passed}/${checks.length} đạt chuẩn</h3>
+              <h3 class="text-base font-black text-white">Kết quả QA 21: ${passed}/${checks.length} đạt chuẩn</h3>
             </div>
             <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-base px-2">✕</button>
           </div>
@@ -3278,6 +4146,7 @@
        10. BOOTSTRAP & MAIN ANIMATION LOOP
        ========================================================================= */
     window.onload = function () {
+      VHSController.init();
       Scene3D.init();
       startNewRun();
       function animateLoop() {
@@ -3286,6 +4155,7 @@
           const dt = Math.min(Scene3D.clock.getDelta(), 0.05);
           const elapsed = Scene3D.clock.getElapsedTime();
           Scene3D.update(dt, elapsed);
+          VHSController.update(dt);
         }
       }
       animateLoop();
